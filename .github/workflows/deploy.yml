@@ -23,7 +23,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
-          node-version: "22" # Match the Lambda runtime (nodejs22.x)
+          node-version: "24" # Match the Lambda runtime (nodejs24.x)
           cache: "npm"
           cache-dependency-path: |
             package-lock.json

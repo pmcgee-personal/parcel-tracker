@@ -20,7 +20,7 @@ Parameters:
 Globals:
   Function:
     Timeout: 20 # 20 seconds to allow time for external API calls and database operations
-    Runtime: nodejs22.x
+    Runtime: nodejs24.x
   Api:
     Cors:
       AllowMethods: "'GET,POST,DELETE,OPTIONS'"
@@ -197,7 +197,7 @@ Resources:
     Properties:
       CodeUri: src/
       Handler: handlers/monitor-staleness/index.handler
-      Runtime: nodejs22.x
+      Runtime: nodejs24.x
       Timeout: 60
       Environment:
         Variables:

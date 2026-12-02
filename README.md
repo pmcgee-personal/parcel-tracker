@@ -10,7 +10,7 @@ This project was built as a learning project and personal tool, combining real S
 
 **Stack:**
 
-- AWS Lambda (Node.js 22.x) — three discrete handlers for ingestion, tracking, and listing, sharing a small `src/lib` of helper modules
+- AWS Lambda (Node.js 24.x) — three discrete handlers for ingestion, tracking, and listing, sharing a small `src/lib` of helper modules
 - Amazon API Gateway — REST API with CORS, an API key + usage plan on `/track`, and RSA signature verification on `/webhook`
 - Amazon DynamoDB — two on-demand (`PAY_PER_REQUEST`) tables: `Shipments` and `Events`
 - AWS Secrets Manager — stores the ShipStation API key
@@ -159,7 +159,7 @@ App.jsx (main container)
 ## Prerequisites
 
 - [AWS SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/serverless-sam-cli-install.html)
-- [Node.js 22](https://nodejs.org/en/)
+- [Node.js 24](https://nodejs.org/en/)
 - [Docker](https://hub.docker.com/search/?type=edition&offering=community) (for local testing)
 - An AWS account with appropriate IAM permissions
 - A ShipStation API key stored in AWS Secrets Manager under the path `ParcelTracker/ShipStationApiKey`
