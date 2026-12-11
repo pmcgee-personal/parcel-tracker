@@ -39,7 +39,7 @@ exports.handler = async (event) => {
     const shipmentItems = await scanAll({
       TableName: TABLE_NAME,
       ProjectionExpression:
-        "carrier, trackingNumber, #src, direction, statusCode, statusDescription, estimatedDeliveryDate, estimatedDeliveryHistory, actualDeliveryDate, shipDate, lastEventTimestamp, serviceLevel",
+        "carrier, trackingNumber, #src, direction, statusCode, statusDescription, trackingUrl, estimatedDeliveryDate, estimatedDeliveryHistory, actualDeliveryDate, shipDate, lastEventTimestamp, serviceLevel",
       ExpressionAttributeNames: {
         "#src": "source",
       },

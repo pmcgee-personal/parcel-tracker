@@ -6,9 +6,26 @@ import {
   DeliveredOnWithDrift,
 } from "../DriftIndicator";
 import EventTimeline from "./EventTimeline";
-import { ChevronDownIcon, ChevronRightIcon, HomeIcon, TruckIcon } from "./icons";
+import {
+  ChevronDownIcon,
+  ChevronRightIcon,
+  HomeIcon,
+  TruckIcon,
+} from "./icons";
 
 const DELETABLE_STATUSES = new Set(["NY", "AC", "IT"]);
+
+// The URL comes from the carrier via the API; only ever link http(s) so a
+// malformed or malicious value (e.g. javascript:) can't become a clickable href.
+const getSafeTrackingUrl = (url) => {
+  if (!url) return null;
+  try {
+    const { protocol } = new URL(url);
+    return protocol === "https:" || protocol === "http:" ? url : null;
+  } catch {
+    return null;
+  }
+};
 
 export default function ShipmentCard({
   shipment,
@@ -18,6 +35,8 @@ export default function ShipmentCard({
   getStatusStyle,
   getLabelGeneratedDate,
 }) {
+  const trackingUrl = getSafeTrackingUrl(shipment.trackingUrl);
+
   return (
     <React.Fragment>
       <tr
@@ -31,7 +50,11 @@ export default function ShipmentCard({
             onClick={() => onToggleExpand(shipment.trackingNumber)}
             className="text-slate-400 hover:text-cyan-400 transition-colors focus:outline-none"
             aria-expanded={isExpanded}
-            aria-label={isExpanded ? "Collapse shipment details" : "Expand shipment details"}
+            aria-label={
+              isExpanded
+                ? "Collapse shipment details"
+                : "Expand shipment details"
+            }
           >
             {isExpanded ? <ChevronDownIcon /> : <ChevronRightIcon />}
           </button>
@@ -41,7 +64,19 @@ export default function ShipmentCard({
         <td className="px-3 sm:px-6 py-4 whitespace-nowrap">
           <div>
             <div className="text-xs sm:text-sm font-semibold text-white tracking-wide break-all sm:break-normal">
-              {shipment.trackingNumber}
+              {trackingUrl ? (
+                <a
+                  href={trackingUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-white hover:text-cyan-400 underline decoration-slate-600 hover:decoration-cyan-400 underline-offset-2 transition-colors"
+                  aria-label={`Track ${shipment.trackingNumber} on the carrier site (opens in a new tab)`}
+                >
+                  {shipment.trackingNumber}
+                </a>
+              ) : (
+                shipment.trackingNumber
+              )}
             </div>
             <div className="text-xs text-slate-500 uppercase mt-0.5 font-medium tracking-wider">
               {shipment.carrier}{" "}
@@ -73,7 +108,7 @@ export default function ShipmentCard({
         <td className="px-3 sm:px-6 py-4 whitespace-nowrap">
           <span
             className={`inline-flex items-center px-2 sm:px-3 py-1 rounded-md text-[10px] sm:text-xs font-bold uppercase tracking-wide ${getStatusStyle(
-              shipment.statusCode
+              shipment.statusCode,
             )}`}
             aria-label={`Status: ${shipment.statusDescription}`}
           >
@@ -144,6 +179,7 @@ export default function ShipmentCard({
 ShipmentCard.propTypes = {
   shipment: PropTypes.shape({
     trackingNumber: PropTypes.string.isRequired,
+    trackingUrl: PropTypes.string,
     carrier: PropTypes.string.isRequired,
     serviceLevel: PropTypes.string,
     direction: PropTypes.oneOf(["Inbound", "Outbound"]).isRequired,
@@ -161,12 +197,12 @@ ShipmentCard.propTypes = {
         cityLocality: PropTypes.string,
         stateProvince: PropTypes.string,
         countryCode: PropTypes.string,
-      })
+      }),
     ),
     estimatedDeliveryHistory: PropTypes.arrayOf(
       PropTypes.shape({
         date: PropTypes.string.isRequired,
-      })
+      }),
     ),
   }).isRequired,
   isExpanded: PropTypes.bool.isRequired,

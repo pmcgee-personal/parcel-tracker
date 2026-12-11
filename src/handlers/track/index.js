@@ -6,11 +6,11 @@ const {
   batchWrite,
   queryEventIdentities,
 } = require("../../lib/ddb");
+const { mapTrackingEvent, dedupeIncomingEvents } = require("../../lib/events");
 const {
-  mapTrackingEvent,
-  dedupeIncomingEvents,
-} = require("../../lib/events");
-const { getCarrierCalendarDate, parseCarrierTimestamp } = require("../../lib/dates");
+  getCarrierCalendarDate,
+  parseCarrierTimestamp,
+} = require("../../lib/dates");
 const { generateRequestId, makeJsonResponse } = require("../../lib/http");
 const { fetchWithRetry } = require("../../lib/fetchWithRetry");
 const { getShipStationApiKey } = require("../../lib/secrets");
@@ -156,6 +156,7 @@ exports.handler = async (event) => {
 
     const shipmentItem = {
       trackingNumber: trackingData.tracking_number,
+      trackingUrl: trackingData.tracking_url || null,
       carrier: carrier,
       direction: direction || null,
       source: source || null,
@@ -195,7 +196,9 @@ exports.handler = async (event) => {
       // src/lib/events.js.
       let existingEvents = [];
       try {
-        existingEvents = await queryEventIdentities(trackingData.tracking_number);
+        existingEvents = await queryEventIdentities(
+          trackingData.tracking_number,
+        );
       } catch (error) {
         console.warn(
           `[${requestId}] Could not load existing events for dedup: ${error.name || error.message}`,
@@ -225,7 +228,9 @@ exports.handler = async (event) => {
       );
     }
 
-    console.log(`[${requestId}] Successfully registered package: ${trackingNumber}`);
+    console.log(
+      `[${requestId}] Successfully registered package: ${trackingNumber}`,
+    );
     return jsonResponse(200, {
       message: "Successfully registered package",
       requestId,
