@@ -99,7 +99,21 @@ function dedupeIncomingEvents(rawEvents, existingItems = []) {
   return { toWrite, duplicates, unwritable };
 }
 
+// The only event fields the dashboard reads (EventTimeline + label-date lookup).
+// The GET /track response is limited to these so postal codes, signers,
+// coordinates and company names stay in the database and out of the browser.
+const LIST_EVENT_FIELDS = [
+  "trackingNumber",
+  "occurredAt",
+  "carrierOccurredAt",
+  "description",
+  "cityLocality",
+  "stateProvince",
+  "countryCode",
+];
+
 module.exports = {
+  LIST_EVENT_FIELDS,
   mapTrackingEvent,
   eventIdentity,
   rawEventIdentity,

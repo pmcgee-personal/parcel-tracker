@@ -61,6 +61,8 @@ jobs:
           --parameter-overrides
           NtfyUrl="${{ secrets.NTFY_URL }}"
           AlertEmail="${{ secrets.ALERT_EMAIL }}"
+          SiteUsername="${{ secrets.SITE_USERNAME }}"
+          SitePassword="${{ secrets.SITE_PASSWORD }}"
 
       - name: Lint Frontend
         working-directory: ./frontend
@@ -92,42 +94,55 @@ jobs:
           aws cloudfront create-invalidation --distribution-id $DIST_ID --paths "/*"
 
       - name: Smoke Test Deployment
+        env:
+          SITE_USERNAME: ${{ secrets.SITE_USERNAME }}
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
         run: |
-          # Get CloudFront URL from stack outputs
           CF_URL=$(aws cloudformation describe-stacks --stack-name parcel-tracker-stack --query "Stacks[0].Outputs[?OutputKey=='CloudFrontDomainName'].OutputValue" --output text)
+          BUCKET_NAME=$(aws cloudformation describe-stacks --stack-name parcel-tracker-stack --query "Stacks[0].Outputs[?OutputKey=='FrontendBucketName'].OutputValue" --output text)
 
-          # Get API URL from stack outputs
+          # ListApiUrl already ends in /track, so query it directly.
           API_URL=$(aws cloudformation describe-stacks --stack-name parcel-tracker-stack --query "Stacks[0].Outputs[?OutputKey=='ListApiUrl'].OutputValue" --output text)
-
-          # Fetch API key
           API_KEY_ID=$(aws cloudformation describe-stacks --stack-name parcel-tracker-stack --query "Stacks[0].Outputs[?OutputKey=='ApiKeyId'].OutputValue" --output text)
           API_KEY=$(aws apigateway get-api-key --api-key "$API_KEY_ID" --include-value --query value --output text)
+          echo "::add-mask::$API_KEY"
 
           echo "Testing frontend at $CF_URL"
-          echo "Testing API at $API_URL"
           if [ -z "$API_KEY" ]; then
             echo "❌ Failed to retrieve API key"
             exit 1
           fi
 
-          # Test 1: Frontend loads (expect 200)
-          FRONTEND_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$CF_URL/")
-          if [ "$FRONTEND_STATUS" != "200" ]; then
-            echo "❌ Frontend health check failed: HTTP $FRONTEND_STATUS"
+          # Test 1: the dashboard must refuse anonymous visitors (expect 401)
+          ANON_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$CF_URL/")
+          if [ "$ANON_STATUS" != "401" ]; then
+            echo "❌ Dashboard is not protected: anonymous request returned HTTP $ANON_STATUS (expected 401)"
+            exit 1
+          fi
+          echo "✅ Dashboard rejects anonymous requests"
+
+          # Test 2: the dashboard loads with the login (expect 200)
+          AUTH_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -u "$SITE_USERNAME:$SITE_PASSWORD" "$CF_URL/")
+          if [ "$AUTH_STATUS" != "200" ]; then
+            echo "❌ Frontend health check failed with login: HTTP $AUTH_STATUS"
             exit 1
           fi
           echo "✅ Frontend is responding"
 
-          # Test 2: API responds to GET /track with API key (expect 200)
-          API_RESPONSE=$(curl -s -w "\n%{http_code}" "$API_URL/track?limit=1" -H "x-api-key: $API_KEY")
-          API_STATUS=$(echo "$API_RESPONSE" | tail -n 1)
-          API_BODY=$(echo "$API_RESPONSE" | head -n -1)
+          # Test 3: the bucket itself must not be publicly readable (expect 403)
+          DIRECT_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "https://$BUCKET_NAME.s3.us-west-2.amazonaws.com/index.html")
+          if [ "$DIRECT_STATUS" != "403" ]; then
+            echo "❌ Bucket is publicly readable: direct S3 request returned HTTP $DIRECT_STATUS (expected 403)"
+            exit 1
+          fi
+          echo "✅ Bucket is private"
 
+          # Test 4: API responds to GET /track with the API key (expect 200)
+          API_RESPONSE=$(curl -s -w "\n%{http_code}" "$API_URL?pageSize=1" -H "x-api-key: $API_KEY")
+          API_STATUS=$(echo "$API_RESPONSE" | tail -n 1)
           if [ "$API_STATUS" != "200" ]; then
             echo "⚠️  API returned HTTP $API_STATUS (expected 200)"
-            echo "Response body: $API_BODY"
             # Don't fail on API errors for now - frontend health is more critical
-            # This helps us diagnose API issues without blocking the deployment
           else
             echo "✅ API is responding"
           fi

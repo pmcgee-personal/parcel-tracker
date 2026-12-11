@@ -6,6 +6,7 @@ const {
   ScanCommand,
 } = require("@aws-sdk/lib-dynamodb");
 const { chunkedWrite } = require("./batch");
+const { LIST_EVENT_FIELDS } = require("./events");
 
 // Shared DynamoDB document client and table names for all handlers.
 // AWS_REGION is auto-set in Lambda; the fallback keeps `sam local invoke` working.
@@ -60,12 +61,20 @@ async function queryEventIdentities(trackingNumber) {
   return items;
 }
 
-// Fetch the full event timeline for one shipment (partition-key query). Used by
-// the list handler to join events onto a single page of shipments instead of
+// Fetch the event timeline for one shipment (partition-key query), limited to
+// the fields the dashboard displays (LIST_EVENT_FIELDS) -- sensitive columns
+// such as postalCode, signer and coordinates are never returned. Used by the
+// list handler to join events onto a single page of shipments instead of
 // scanning the entire Events table on every request.
 async function queryEventsForTracking(trackingNumber) {
   let items = [];
   let lastEvaluatedKey = null;
+
+  // Alias every name: avoids DynamoDB reserved-word collisions.
+  const names = Object.fromEntries(
+    LIST_EVENT_FIELDS.map((field) => [`#${field}`, field]),
+  );
+  const projection = Object.keys(names).join(", ");
 
   do {
     const response = await docClient.send(
@@ -73,6 +82,8 @@ async function queryEventsForTracking(trackingNumber) {
         TableName: EVENTS_TABLE,
         KeyConditionExpression: "trackingNumber = :tn",
         ExpressionAttributeValues: { ":tn": trackingNumber },
+        ProjectionExpression: projection,
+        ExpressionAttributeNames: names,
         ...(lastEvaluatedKey ? { ExclusiveStartKey: lastEvaluatedKey } : {}),
       }),
     );

@@ -16,6 +16,18 @@ Parameters:
     Type: String
     Description: "Email address that receives CloudWatch alarm notifications"
     NoEcho: true
+  SiteUsername:
+    Type: String
+    Description: "Username for the dashboard's basic-auth login (CloudFront Function)"
+    NoEcho: true
+    AllowedPattern: "^[A-Za-z0-9._~-]{1,64}$"
+    ConstraintDescription: "1-64 characters: letters, digits, and . _ ~ - only"
+  SitePassword:
+    Type: String
+    Description: "Password for the dashboard's basic-auth login (CloudFront Function)"
+    NoEcho: true
+    AllowedPattern: "^[A-Za-z0-9._~-]{12,64}$"
+    ConstraintDescription: "12-64 characters: letters, digits, and . _ ~ - only"
 
 Globals:
   Function:
@@ -501,30 +513,23 @@ Resources:
       OKActions: [!Ref AlertTopic]
 
   # --- FRONTEND HOSTING RESOURCES ---
+  # The bucket is private: only this CloudFront distribution may read it
+  # (via Origin Access Control), so the bundle -- which embeds the API key --
+  # can't be fetched directly from S3 or without passing the login below.
   FrontendBucket:
     Type: AWS::S3::Bucket
     Metadata:
-      # Suppress cfn-guard rules that interfere with public static website hosting
       guard:
         SuppressedRules:
-          - S3_BUCKET_LEVEL_PUBLIC_ACCESS_PROHIBITED
-          - S3_BUCKET_PUBLIC_READ_PROHIBITED
-          - S3_BUCKET_PUBLIC_WRITE_PROHIBITED
-          - S3_BUCKET_SSL_REQUESTS_ONLY
           - S3_BUCKET_LOGGING_ENABLED
     Properties:
-      WebsiteConfiguration:
-        IndexDocument: index.html
-        ErrorDocument: index.html
       PublicAccessBlockConfiguration:
-        BlockPublicAcls: false
-        BlockPublicPolicy: false
-        IgnorePublicAcls: false
-        RestrictPublicBuckets: false
-      # Fix Error 5: Enable Bucket Versioning
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
       VersioningConfiguration:
         Status: Enabled
-      # Fix Error 4: Enable default Server-Side Encryption
       BucketEncryption:
         ServerSideEncryptionConfiguration:
           - ServerSideEncryptionByDefault:
@@ -532,32 +537,85 @@ Resources:
 
   FrontendBucketPolicy:
     Type: AWS::S3::BucketPolicy
-    Metadata:
-      # Suppress cfn-guard picky regex matching at the policy level so VS Code stays green
-      guard:
-        SuppressedRules:
-          - S3_BUCKET_SSL_REQUESTS_ONLY
     Properties:
       Bucket: !Ref FrontendBucket
       PolicyDocument:
         Version: "2012-10-17"
         Statement:
-          # Statement 1: Keep S3 public-readable for CloudFront website hosting
-          - Effect: Allow
-            Principal: "*"
+          # Only this distribution can read objects.
+          - Sid: AllowCloudFrontServicePrincipalReadOnly
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
             Action: "s3:GetObject"
-            Resource: !Sub "arn:aws:s3:::${FrontendBucket}/*"
+            Resource: !Sub "${FrontendBucket.Arn}/*"
+            Condition:
+              StringEquals:
+                "AWS:SourceArn": !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${FrontendCloudFront}"
+          # Refuse any non-HTTPS access.
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt FrontendBucket.Arn
+              - !Sub "${FrontendBucket.Arn}/*"
+            Condition:
+              Bool:
+                "aws:SecureTransport": "false"
+
+  FrontendOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "${AWS::StackName}-frontend-oac"
+        Description: "Lets CloudFront read the private frontend bucket"
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  # Viewer-request basic auth. The credentials are baked into the function code
+  # at deploy time from the NoEcho parameters (visible to anyone with access to
+  # this AWS account's CloudFront console, never to site visitors).
+  FrontendBasicAuthFunction:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub "${AWS::StackName}-basic-auth"
+      AutoPublish: true
+      FunctionConfig:
+        Comment: "Basic-auth gate for the parcel tracker dashboard"
+        Runtime: cloudfront-js-2.0
+      FunctionCode: !Sub
+        - |
+          function handler(event) {
+            var request = event.request;
+            var auth = request.headers.authorization;
+            if (!auth || auth.value !== 'Basic ${AuthToken}') {
+              return {
+                statusCode: 401,
+                statusDescription: 'Unauthorized',
+                headers: {
+                  'www-authenticate': { value: 'Basic realm="Parcel Tracker", charset="UTF-8"' },
+                  'x-robots-tag': { value: 'noindex, nofollow' },
+                  'cache-control': { value: 'no-store' }
+                }
+              };
+            }
+            return request;
+          }
+        - AuthToken: !Base64
+            Fn::Sub: "${SiteUsername}:${SitePassword}"
 
   FrontendCloudFront:
     Type: AWS::CloudFront::Distribution
     Properties:
       DistributionConfig:
         Origins:
-          - DomainName:
-              !Select [2, !Split ["/", !GetAtt FrontendBucket.WebsiteURL]]
+          - DomainName: !GetAtt FrontendBucket.RegionalDomainName
             Id: S3Origin
-            CustomOriginConfig:
-              OriginProtocolPolicy: http-only
+            OriginAccessControlId: !GetAtt FrontendOriginAccessControl.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ""
         Enabled: true
         DefaultRootObject: index.html
         DefaultCacheBehavior:
@@ -565,6 +623,20 @@ Resources:
           ViewerProtocolPolicy: redirect-to-https
           ForwardedValues:
             QueryString: false
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt FrontendBasicAuthFunction.FunctionMetadata.FunctionARN
+        # A private bucket answers a missing key with 403, not 404; serve the
+        # SPA shell for both, as the old website-hosting ErrorDocument did.
+        CustomErrorResponses:
+          - ErrorCode: 403
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+            ErrorCachingMinTTL: 0
+          - ErrorCode: 404
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+            ErrorCachingMinTTL: 0
 
 Outputs:
   WebhookApiUrl:
