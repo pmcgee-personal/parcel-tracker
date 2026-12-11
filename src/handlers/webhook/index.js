@@ -26,6 +26,7 @@ const { withRetry } = require("../../lib/dynamodbRetry");
 const { OperationTracker } = require("../../lib/operationTracker");
 const { generateRequestId } = require("../../lib/http");
 const { sendNtfyNotification } = require("../../lib/ntfy");
+const { buildPushNotification } = require("../../lib/notifications");
 
 // NEW: Helper function to evaluate and send push notifications
 async function sendPushNotification(
@@ -55,34 +56,19 @@ async function sendPushNotification(
     return;
   }
 
-  // Gracefully build the package identification sentence
-  const packageParts = ["Your"];
-  if (direction) packageParts.push(direction.toLowerCase());
-  if (source) packageParts.push(source);
-  packageParts.push("package");
-  packageParts.push(trackingNumber);
+  const kind = isDelivered
+    ? "delivered"
+    : isException
+      ? "exception"
+      : "outForDelivery";
 
-  const pkgString = packageParts.join(" ");
-
-  let title = "Parcel Update";
-  let message = `${pkgString} status updated.`;
-  let priority = "default";
-  let tags = "package";
-
-  if (isDelivered) {
-    title = "Package Delivered!";
-    message = `${pkgString} has been successfully delivered.`;
-    tags = "tada,white_check_mark";
-  } else if (isException) {
-    title = "Exception Alert";
-    message = `Alert: Exception occurred on ${pkgString}.`;
-    priority = "high";
-    tags = "warning,exclamation";
-  } else if (isOutForDelivery) {
-    title = "Out for Delivery!";
-    message = `Get ready! ${pkgString} is out for delivery today.`;
-    tags = "truck";
-  }
+  // Wording/emoji differ by direction so inbound vs outbound is obvious at a glance.
+  const { title, message, priority, tags } = buildPushNotification({
+    kind,
+    direction,
+    source,
+    trackingNumber,
+  });
 
   const sent = await sendNtfyNotification(process.env.NTFY_URL, message, {
     title,
@@ -313,7 +299,10 @@ exports.handler = async (event) => {
     if (!updateResult.success) {
       // If the OFD condition fails (duplicate from concurrent request), that's ok
       // We still process events and skip the notification
-      if (updateResult.errorType === "ConditionalCheckFailedException" && isOutForDelivery) {
+      if (
+        updateResult.errorType === "ConditionalCheckFailedException" &&
+        isOutForDelivery
+      ) {
         console.info(
           `[${requestId}] op=UpdateShipment error=ConditionalCheckFailedException type=expected reason=ofd_dedup_race`,
         );
@@ -327,7 +316,10 @@ exports.handler = async (event) => {
       console.error(
         `[${requestId}] op=UpdateShipment error=${updateResult.errorType} type=${updateResult.isTransient ? "transient" : "permanent"} attempt=${updateResult.attempt}`,
       );
-      throw updateResult.error || new Error(`Update failed: ${updateResult.errorType}`);
+      throw (
+        updateResult.error ||
+        new Error(`Update failed: ${updateResult.errorType}`)
+      );
     }
 
     // ==============================================================
@@ -354,10 +346,8 @@ exports.handler = async (event) => {
       );
     }
 
-    const {
-      toWrite: validEvents,
-      duplicates: knownDuplicatesCount,
-    } = dedupeIncomingEvents(trackingEvents, existingEvents);
+    const { toWrite: validEvents, duplicates: knownDuplicatesCount } =
+      dedupeIncomingEvents(trackingEvents, existingEvents);
 
     // Write events concurrently with per-event tracking. Each keeps its conditional put
     // so duplicates (same occurredAt) are skipped — BatchWrite can't express that condition.
@@ -383,10 +373,24 @@ exports.handler = async (event) => {
           console.info(
             `[${requestId}] op=WriteEvent[${index}] error=ConditionalCheckFailedException type=expected reason=duplicate`,
           );
-          tracker.recordEventWrite(index, true, null, writeResult.attempt, "duplicate", false);
+          tracker.recordEventWrite(
+            index,
+            true,
+            null,
+            writeResult.attempt,
+            "duplicate",
+            false,
+          );
           return { status: "duplicate", index };
         } else if (writeResult.success) {
-          tracker.recordEventWrite(index, true, null, writeResult.attempt, null, false);
+          tracker.recordEventWrite(
+            index,
+            true,
+            null,
+            writeResult.attempt,
+            null,
+            false,
+          );
           return { status: "new", index };
         } else {
           // Actual write failure
@@ -411,7 +415,9 @@ exports.handler = async (event) => {
     const duplicateEventsCount =
       results.filter((r) => r.status === "duplicate").length +
       knownDuplicatesCount;
-    const failedEventsCount = results.filter((r) => r.status === "failed").length;
+    const failedEventsCount = results.filter(
+      (r) => r.status === "failed",
+    ).length;
 
     const trackerSummary = tracker.getSummary();
     const hasEventFailures = failedEventsCount > 0;
@@ -428,7 +434,11 @@ exports.handler = async (event) => {
     }
 
     // Determine response status: 500 only if permanent failures, 207 for partial, 200 for all success
-    const statusCode = hasPermanentFailures ? 500 : hasEventFailures ? 207 : 200;
+    const statusCode = hasPermanentFailures
+      ? 500
+      : hasEventFailures
+        ? 207
+        : 200;
 
     return {
       statusCode,
@@ -452,8 +462,11 @@ exports.handler = async (event) => {
       }),
     };
   } catch (error) {
-    const errorType = error.code || error.name || error.constructor.name || "UnknownError";
-    const isTransient = error.$metadata?.httpStatusCode >= 500 || error.$metadata?.httpStatusCode === 429;
+    const errorType =
+      error.code || error.name || error.constructor.name || "UnknownError";
+    const isTransient =
+      error.$metadata?.httpStatusCode >= 500 ||
+      error.$metadata?.httpStatusCode === 429;
 
     console.error(
       `[${requestId}] Error handling webhook: error=${errorType} type=${isTransient ? "transient" : "permanent"} message=${error.message}`,
