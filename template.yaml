@@ -29,6 +29,16 @@ Parameters:
     AllowedPattern: "^[A-Za-z0-9._~-]{12,64}$"
     ConstraintDescription: "12-64 characters: letters, digits, and . _ ~ - only"
 
+  SiteDomainName:
+    Type: String
+    Default: wismo.mcgeestudios.com
+    Description: "Custom domain served by CloudFront"
+  SiteCertificateArn:
+    Type: String
+    Default: arn:aws:acm:us-east-1:043105573385:certificate/4abb36af-c514-4880-8b6f-10cfb375f3cf
+    AllowedPattern: "^arn:aws:acm:us-east-1:[0-9]{12}:certificate/[A-Za-z0-9-]+$"
+    Description: "ACM certificate ARN. Must be in us-east-1 and cover SiteDomainName."
+
 Globals:
   Function:
     Timeout: 20 # 20 seconds to allow time for external API calls and database operations
@@ -617,6 +627,12 @@ Resources:
             S3OriginConfig:
               OriginAccessIdentity: ""
         Enabled: true
+        Aliases:
+          - !Ref SiteDomainName
+        ViewerCertificate:
+          AcmCertificateArn: !Ref SiteCertificateArn
+          SslSupportMethod: sni-only
+          MinimumProtocolVersion: TLSv1.2_2021
         DefaultRootObject: index.html
         DefaultCacheBehavior:
           TargetOriginId: S3Origin
