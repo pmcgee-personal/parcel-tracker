@@ -1,7 +1,11 @@
 import { useState } from "react";
 import PropTypes from "prop-types";
-import { AlertCircleIcon, ArrowDownIcon, ArrowUpIcon } from "./components/icons";
-import { filterHistoryExcludingDate } from "./utils/shipmentHelpers";
+import {
+  AlertCircleIcon,
+  ArrowDownIcon,
+  ArrowUpIcon,
+} from "./components/icons";
+import { getEstimateDrift, getDeliveredDrift } from "./utils/shipmentHelpers";
 
 // Shared pill + hover/click tooltip used by every drift indicator below.
 // Owns its own open/closed state so callers just describe what to show.
@@ -69,94 +73,87 @@ DriftBadge.propTypes = {
   pulse: PropTypes.bool,
 };
 
-const ROSE = { iconColor: "text-rose-400 hover:text-rose-300", titleColor: "text-rose-400" };
-const EMERALD = { iconColor: "text-emerald-400 hover:text-emerald-300", titleColor: "text-emerald-400" };
-const AMBER = { iconColor: "text-amber-400 hover:text-amber-300", titleColor: "text-amber-400" };
+const ROSE = {
+  iconColor: "text-rose-400 hover:text-rose-300",
+  titleColor: "text-rose-400",
+};
+const EMERALD = {
+  iconColor: "text-emerald-400 hover:text-emerald-300",
+  titleColor: "text-emerald-400",
+};
+const AMBER = {
+  iconColor: "text-amber-400 hover:text-amber-300",
+  titleColor: "text-amber-400",
+};
 
-export const EstimatedDeliveryWithHistory = ({ shipment }) => {
-  if (!shipment.estimatedDeliveryDate) {
-    return <span className="text-slate-500">—</span>;
-  }
-
-  const formattedCurrentDate = new Date(
-    shipment.estimatedDeliveryDate,
-  ).toLocaleDateString(undefined, {
+const formatDay = (date) =>
+  new Date(date).toLocaleDateString(undefined, {
     month: "short",
     day: "numeric",
   });
 
-  const currentTimestamp = new Date(shipment.estimatedDeliveryDate).setHours(
-    0,
-    0,
-    0,
-    0,
-  );
+const trailFooter = (drift) =>
+  drift.reschedules > 0
+    ? `Rescheduled ${drift.reschedules} time${drift.reschedules > 1 ? "s" : ""} by carrier: ${drift.trail
+        .map((t) => formatDay(t.date))
+        .join(" → ")}.`
+    : null;
 
-  // The estimate itself has slipped into the past with no delivery scan yet.
-  // This fires independent of estimatedDeliveryHistory, so it catches any
-  // carrier that goes quiet mid-transit and never sends an updated EDD at
-  // all -- there's nothing to diff against history, but the promised date
-  // has already come and gone.
-  const isOverdue =
-    !shipment.actualDeliveryDate &&
-    currentTimestamp < new Date().setHours(0, 0, 0, 0);
+// tone -> presentation for the in-flight estimate.
+const ESTIMATE_TONES = {
+  delayed: {
+    ...ROSE,
+    driftText: "Delivery Delayed",
+    Icon: ArrowDownIcon,
+    pulse: true,
+  },
+  early: {
+    ...EMERALD,
+    driftText: "Arriving Early",
+    Icon: ArrowUpIcon,
+    pulse: true,
+  },
+  changed: {
+    ...AMBER,
+    driftText: "Date Changed",
+    Icon: AlertCircleIcon,
+    pulse: true,
+  },
+  passed: {
+    ...AMBER,
+    driftText: "Estimate Passed",
+    Icon: AlertCircleIcon,
+    pulse: true,
+  },
+};
 
-  const filteredHistory = filterHistoryExcludingDate(
-    shipment.estimatedDeliveryHistory,
-    shipment.estimatedDeliveryDate,
-  );
+export const EstimatedDeliveryWithHistory = ({ shipment }) => {
+  const drift = getEstimateDrift(shipment);
+  if (!drift) {
+    return <span className="text-slate-500">—</span>;
+  }
 
-  if (filteredHistory.length === 0) {
-    if (!isOverdue) {
-      return <span className="text-slate-300">{formattedCurrentDate}</span>;
-    }
-    return (
-      <DriftBadge
-        formattedDate={formattedCurrentDate}
-        iconColor={ROSE.iconColor}
-        titleColor={ROSE.titleColor}
-        driftText="Delivery Delayed"
-        IconSVG={<ArrowDownIcon />}
-        ariaLabel={`Delivery Delayed: estimate of ${formattedCurrentDate} has passed`}
-        body="Estimated delivery date has passed with no new update."
-        pulse
-      />
+  const formattedCurrentDate = formatDay(shipment.estimatedDeliveryDate);
+  const presentation = ESTIMATE_TONES[drift.tone];
+  if (!presentation) {
+    return <span className="text-slate-300">{formattedCurrentDate}</span>;
+  }
+
+  const { iconColor, titleColor, driftText, Icon, pulse } = presentation;
+  const formattedOriginalDate = formatDay(drift.originalDate);
+
+  // Never rescheduled, just overdue: nothing to compare against.
+  const body =
+    drift.reschedules === 0 ? (
+      "Estimated delivery date has passed with no new update."
+    ) : (
+      <>
+        Originally scheduled for{" "}
+        <strong className="text-white">{formattedOriginalDate}</strong>.
+        {drift.isOverdue &&
+          ` The current estimate (${formattedCurrentDate}) has passed with no delivery scan.`}
+      </>
     );
-  }
-
-  const originalDate = filteredHistory[0].date;
-  const formattedOriginalDate = new Date(originalDate).toLocaleDateString(
-    undefined,
-    {
-      month: "short",
-      day: "numeric",
-    },
-  );
-
-  const originalTimestamp = new Date(originalDate).setHours(0, 0, 0, 0);
-
-  let { iconColor, titleColor } = AMBER;
-  let driftText = "Date Changed";
-  let IconSVG = <AlertCircleIcon />;
-
-  if (currentTimestamp > originalTimestamp) {
-    ({ iconColor, titleColor } = ROSE);
-    driftText = "Delivery Delayed";
-    IconSVG = <ArrowDownIcon />;
-  } else if (currentTimestamp < originalTimestamp) {
-    ({ iconColor, titleColor } = EMERALD);
-    driftText = "Arriving Early";
-    IconSVG = <ArrowUpIcon />;
-  }
-
-  // Being overdue trumps whatever the history diff alone implied (even a
-  // date that was pulled in earlier, or that only changed format, is a
-  // delay once it's actually passed with nothing delivered).
-  if (isOverdue) {
-    ({ iconColor, titleColor } = ROSE);
-    driftText = "Delivery Delayed";
-    IconSVG = <ArrowDownIcon />;
-  }
 
   return (
     <DriftBadge
@@ -164,88 +161,31 @@ export const EstimatedDeliveryWithHistory = ({ shipment }) => {
       iconColor={iconColor}
       titleColor={titleColor}
       driftText={driftText}
-      IconSVG={IconSVG}
-      ariaLabel={`${driftText}: ${formattedOriginalDate}`}
-      body={
-        <>
-          Originally scheduled for{" "}
-          <strong className="text-white">{formattedOriginalDate}</strong>.
-        </>
-      }
-      footer={`Rescheduled ${filteredHistory.length} time${
-        filteredHistory.length > 1 ? "s" : ""
-      } by carrier.`}
-      pulse
+      IconSVG={<Icon />}
+      ariaLabel={`${driftText}: originally ${formattedOriginalDate}`}
+      body={body}
+      footer={trailFooter(drift)}
+      pulse={pulse}
     />
   );
 };
 
 export const DeliveredOnWithDrift = ({ shipment }) => {
-  if (!shipment.actualDeliveryDate) {
+  const drift = getDeliveredDrift(shipment);
+  if (!drift) {
     return <span className="text-slate-500">—</span>;
   }
 
-  const formattedActualDate = new Date(
-    shipment.actualDeliveryDate,
-  ).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-  });
-
-  const history = shipment.estimatedDeliveryHistory || [];
-
-  if (!shipment.estimatedDeliveryDate && history.length === 0) {
+  const formattedActualDate = formatDay(shipment.actualDeliveryDate);
+  if (drift.tone === "none") {
     return <span className="text-slate-300">{formattedActualDate}</span>;
   }
 
-  const originalEdd = shipment.estimatedDeliveryDate
-    ? (() => {
-        const filteredHistory = filterHistoryExcludingDate(
-          history,
-          shipment.estimatedDeliveryDate,
-        );
-        return filteredHistory.length > 0
-          ? filteredHistory[0].date
-          : shipment.estimatedDeliveryDate;
-      })()
-    : history[0].date;
-
-  if (!originalEdd) {
-    return <span className="text-slate-300">{formattedActualDate}</span>;
-  }
-
-  const actualTimestamp = new Date(shipment.actualDeliveryDate).setHours(
-    0,
-    0,
-    0,
-    0,
-  );
-  const originalTimestamp = new Date(originalEdd).setHours(0, 0, 0, 0);
-
-  if (actualTimestamp === originalTimestamp) {
-    return <span className="text-slate-300">{formattedActualDate}</span>;
-  }
-
-  const formattedOriginalDate = new Date(originalEdd).toLocaleDateString(
-    undefined,
-    {
-      month: "short",
-      day: "numeric",
-    },
-  );
-
-  const { iconColor, titleColor, driftText, IconSVG } =
-    actualTimestamp > originalTimestamp
-      ? {
-          ...ROSE,
-          driftText: "Delivered Late",
-          IconSVG: <ArrowDownIcon />,
-        }
-      : {
-          ...EMERALD,
-          driftText: "Delivered Early",
-          IconSVG: <ArrowUpIcon />,
-        };
+  const formattedOriginalDate = formatDay(drift.originalDate);
+  const { iconColor, titleColor, driftText, Icon } =
+    drift.tone === "late"
+      ? { ...ROSE, driftText: "Delivered Late", Icon: ArrowDownIcon }
+      : { ...EMERALD, driftText: "Delivered Early", Icon: ArrowUpIcon };
 
   return (
     <DriftBadge
@@ -253,14 +193,15 @@ export const DeliveredOnWithDrift = ({ shipment }) => {
       iconColor={iconColor}
       titleColor={titleColor}
       driftText={driftText}
-      IconSVG={IconSVG}
-      ariaLabel={`${driftText}: ${formattedOriginalDate}`}
+      IconSVG={<Icon />}
+      ariaLabel={`${driftText}: originally ${formattedOriginalDate}`}
       body={
         <>
           Originally expected on{" "}
           <strong className="text-white">{formattedOriginalDate}</strong>.
         </>
       }
+      footer={trailFooter(drift)}
     />
   );
 };
@@ -272,7 +213,7 @@ EstimatedDeliveryWithHistory.propTypes = {
     estimatedDeliveryHistory: PropTypes.arrayOf(
       PropTypes.shape({
         date: PropTypes.string.isRequired,
-      })
+      }),
     ),
   }).isRequired,
 };
@@ -284,7 +225,7 @@ DeliveredOnWithDrift.propTypes = {
     estimatedDeliveryHistory: PropTypes.arrayOf(
       PropTypes.shape({
         date: PropTypes.string.isRequired,
-      })
+      }),
     ),
   }).isRequired,
 };
