@@ -153,6 +153,99 @@ async function verifyAndParseRequest(event, requestId) {
 // Step 2: load the shipment's current state and compare the stored estimated
 // delivery date with the incoming one. A failed fetch is recorded on the
 // tracker and tolerated (the webhook still gets processed with no history).
+// Step 3: build the DynamoDB Update for the shipment row. Pure apart from the
+// clock and a log line. Returns the command params plus whether the
+// out-for-delivery push should be skipped (already sent today).
+function buildShipmentUpdate({
+  data,
+  trackingNumber,
+  incomingEdd,
+  existingEdd,
+  existingDateString,
+  incomingDateString,
+  dateChanged,
+  lastOfdDate,
+  isOutForDelivery,
+}) {
+  // Find the most recent event from the incoming webhook payload.
+  // Copy before sorting so we don't mutate the original payload array.
+  const latestEvent = data.events
+    ? [...data.events].sort(
+        (a, b) => new Date(b.occurred_at) - new Date(a.occurred_at),
+      )[0]
+    : undefined;
+
+  const todayStr = getLocalDateString();
+  let skipOfdNotification = false;
+
+  // Base Update parameters
+  let updateExpression =
+    "SET statusCode = :sc, carrierDetailCode = :cdc, statusDetailCode = :sdc, statusDescription = :sd, carrierStatusCode = :csc, carrierStatusDescription = :csd, shipDate = :sdDate, estimatedDeliveryDate = :edd, actualDeliveryDate = :ad, exceptionDescription = :ed, updatedAt = :u, lastEventTimestamp = :let, lastStaleNotificationAt = :null";
+
+  let expressionAttributeValues = {
+    ":sc": data.status_code || "UNKNOWN",
+    ":cdc": data.carrier_detail_code || null,
+    ":sdc": data.status_detail_code || null,
+    ":sd": data.status_description || "No description",
+    ":csc": data.carrier_status_code || null,
+    ":csd": data.carrier_status_description || null,
+    ":sdDate": data.ship_date || null,
+    ":edd": incomingEdd,
+    ":ad": data.actual_delivery_date || null,
+    ":ed": data.exception_description || null,
+    ":u": new Date().toISOString(),
+    ":let": latestEvent
+      ? latestEvent.occurred_at
+      : data.last_event?.occurred_at || null,
+    ":null": null,
+  };
+
+  // If it is Out For Delivery, determine if we should notify, and update the DB flag if we do
+  let conditionExpression = null;
+  if (isOutForDelivery) {
+    if (lastOfdDate === todayStr) {
+      skipOfdNotification = true; // We already sent one today
+    } else {
+      // First time today: Update the DB atomically so we know for next time
+      // Use atomic condition to prevent race condition: only update if lastOfdDate is NOT today
+      updateExpression += ", lastOfdDate = :todayStr";
+      expressionAttributeValues[":todayStr"] = todayStr;
+      // Atomic check: only allow this update if lastOfdDate is different from today OR doesn't exist
+      conditionExpression =
+        "(attribute_not_exists(lastOfdDate) OR lastOfdDate <> :todayStr)";
+    }
+  }
+
+  // If the CALENDAR dates differ, dynamically add the history append logic
+  if (dateChanged) {
+    console.log(
+      `Detected EDD date change via webhook from ${existingDateString} to ${incomingDateString}. Logging history.`,
+    );
+    updateExpression +=
+      ", estimatedDeliveryHistory = list_append(if_not_exists(estimatedDeliveryHistory, :empty_list), :new_history)";
+    expressionAttributeValues[":empty_list"] = [];
+    expressionAttributeValues[":new_history"] = [
+      {
+        date: existingEdd,
+        recordedAt: new Date().toISOString(),
+      },
+    ];
+  }
+
+  const shipmentParams = {
+    TableName: SHIPMENTS_TABLE,
+    Key: { trackingNumber },
+    UpdateExpression: updateExpression,
+    ExpressionAttributeValues: expressionAttributeValues,
+  };
+
+  // Add atomic condition for OFD dedup if needed
+  if (conditionExpression) {
+    shipmentParams.ConditionExpression = conditionExpression;
+  }
+
+  return { shipmentParams, skipOfdNotification };
+}
 async function loadShipmentAndDetectDateChange(
   data,
   trackingNumber,
@@ -252,85 +345,22 @@ exports.handler = async (event) => {
       tracker,
     );
 
-    // Find the most recent event from the incoming webhook payload.
-    // Copy before sorting so we don't mutate the original payload array.
-    const latestEvent = data.events
-      ? [...data.events].sort(
-          (a, b) => new Date(b.occurred_at) - new Date(a.occurred_at),
-        )[0]
-      : undefined;
-
     const isOutForDelivery = isOutForDeliveryEvent(data);
 
-    const todayStr = getLocalDateString();
-    let skipOfdNotification = false;
-
-    // 2. Build the base Update parameters
-    let updateExpression =
-      "SET statusCode = :sc, carrierDetailCode = :cdc, statusDetailCode = :sdc, statusDescription = :sd, carrierStatusCode = :csc, carrierStatusDescription = :csd, shipDate = :sdDate, estimatedDeliveryDate = :edd, actualDeliveryDate = :ad, exceptionDescription = :ed, updatedAt = :u, lastEventTimestamp = :let, lastStaleNotificationAt = :null";
-
-    let expressionAttributeValues = {
-      ":sc": data.status_code || "UNKNOWN",
-      ":cdc": data.carrier_detail_code || null,
-      ":sdc": data.status_detail_code || null,
-      ":sd": data.status_description || "No description",
-      ":csc": data.carrier_status_code || null,
-      ":csd": data.carrier_status_description || null,
-      ":sdDate": data.ship_date || null,
-      ":edd": incomingEdd,
-      ":ad": data.actual_delivery_date || null,
-      ":ed": data.exception_description || null,
-      ":u": new Date().toISOString(),
-      ":let": latestEvent
-        ? latestEvent.occurred_at
-        : data.last_event?.occurred_at || null,
-      ":null": null,
-    };
-
-    // If it is Out For Delivery, determine if we should notify, and update the DB flag if we do
-    let conditionExpression = null;
-    if (isOutForDelivery) {
-      if (lastOfdDate === todayStr) {
-        skipOfdNotification = true; // We already sent one today
-      } else {
-        // First time today: Update the DB atomically so we know for next time
-        // Use atomic condition to prevent race condition: only update if lastOfdDate is NOT today
-        updateExpression += ", lastOfdDate = :todayStr";
-        expressionAttributeValues[":todayStr"] = todayStr;
-        // Atomic check: only allow this update if lastOfdDate is different from today OR doesn't exist
-        conditionExpression =
-          "(attribute_not_exists(lastOfdDate) OR lastOfdDate <> :todayStr)";
-      }
-    }
-
-    // 3. If the CALENDAR dates differ, dynamically add the history append logic
-    if (dateChanged) {
-      console.log(
-        `Detected EDD date change via webhook from ${existingDateString} to ${incomingDateString}. Logging history.`,
-      );
-      updateExpression +=
-        ", estimatedDeliveryHistory = list_append(if_not_exists(estimatedDeliveryHistory, :empty_list), :new_history)";
-      expressionAttributeValues[":empty_list"] = [];
-      expressionAttributeValues[":new_history"] = [
-        {
-          date: existingEdd,
-          recordedAt: new Date().toISOString(),
-        },
-      ];
-    }
-
-    const shipmentParams = {
-      TableName: SHIPMENTS_TABLE,
-      Key: { trackingNumber },
-      UpdateExpression: updateExpression,
-      ExpressionAttributeValues: expressionAttributeValues,
-    };
-
-    // Add atomic condition for OFD dedup if needed
-    if (conditionExpression) {
-      shipmentParams.ConditionExpression = conditionExpression;
-    }
-
+    // 2. Build the Update parameters
+    const update = buildShipmentUpdate({
+      data,
+      trackingNumber,
+      incomingEdd,
+      existingEdd,
+      existingDateString,
+      incomingDateString,
+      dateChanged,
+      lastOfdDate,
+      isOutForDelivery,
+    });
+    const { shipmentParams } = update;
+    let skipOfdNotification = update.skipOfdNotification;
     console.log(
       `[${requestId}] Updating shipment details for: ${trackingNumber}`,
     );
