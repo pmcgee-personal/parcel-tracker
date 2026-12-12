@@ -1,28 +1,27 @@
-import { useEffect, useState, useCallback } from "react";
+import { useState } from "react";
 import ShipmentForm from "./components/ShipmentForm";
 import ShipmentCard from "./components/ShipmentCard";
 import { getStatusStyle, getLabelGeneratedDate } from "./utils/shipmentHelpers";
-
-const PAGE_SIZE = 10;
+import useShipments from "./hooks/useShipments";
 
 export default function App() {
-  const [shipments, setShipments] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const {
+    shipments,
+    loading,
+    error,
+    page,
+    totalPages,
+    fetchShipments,
+    addShipment,
+    deleteShipment,
+  } = useShipments();
 
   // Expandable Dropdowns
   const [expandedShipments, setExpandedShipments] = useState(new Set());
 
-  // Pagination state — newest shipments first, page 1 is always the newest page.
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-
   // Delete confirmation state
   const [deleteConfirmation, setDeleteConfirmation] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
-
-  const API_URL = import.meta.env.VITE_API_BASE_URL;
-  const API_KEY = import.meta.env.VITE_API_KEY;
 
   const toggleRow = (trackingNumber) => {
     const newExpanded = new Set(expandedShipments);
@@ -34,80 +33,16 @@ export default function App() {
     setExpandedShipments(newExpanded);
   };
 
-  const fetchShipments = useCallback(
-    async (targetPage = 1) => {
-      try {
-        setLoading(true);
-        const url = new URL(API_URL);
-        url.searchParams.set("page", String(targetPage));
-        url.searchParams.set("pageSize", String(PAGE_SIZE));
-
-        const response = await fetch(url.toString(), {
-          headers: { "x-api-key": API_KEY },
-        });
-        if (!response.ok) {
-          throw new Error(`API error: ${response.statusText}`);
-        }
-
-        const responseData = await response.json();
-        const shipmentList = responseData.shipments || [];
-        const pagination = responseData.pagination || null;
-
-        setShipments(shipmentList);
-        setPage(pagination?.page || targetPage);
-        setTotalPages(pagination?.totalPages || 1);
-        setError(null);
-      } catch (err) {
-        console.error("Failed to fetch shipments:", err);
-        setError("Could not load shipments. Please check your API deployment.");
-      } finally {
-        setLoading(false);
-      }
-    },
-    [API_URL, API_KEY],
-  );
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchShipments(1);
-  }, [fetchShipments]);
-
-  // Sends a new shipment to the API. The form (ShipmentForm) owns validation,
-  // sanitising and its own state; it throws on failure so it can show the error.
-  const addShipment = async (shipment) => {
-    const response = await fetch(API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-api-key": API_KEY },
-      body: JSON.stringify(shipment),
-    });
-
-    if (!response.ok) throw new Error("Failed to add tracking number");
-  };
-
   const handleDeleteConfirm = async () => {
     if (!deleteConfirmation) return;
 
     setIsDeleting(true);
 
     try {
-      const response = await fetch(
-        `${API_URL}/${deleteConfirmation.trackingNumber}`,
-        {
-          method: "DELETE",
-          headers: { "x-api-key": API_KEY },
-        },
-      );
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || "Failed to delete shipment");
-      }
-
-      alert("Shipment deleted successfully");
-      setDeleteConfirmation(null);
-      // If that was the only shipment on this page, step back a page.
-      const nextPage = shipments.length === 1 && page > 1 ? page - 1 : page;
-      await fetchShipments(nextPage);
+      await deleteShipment(deleteConfirmation.trackingNumber, () => {
+        alert("Shipment deleted successfully");
+        setDeleteConfirmation(null);
+      });
     } catch (err) {
       alert(`Error deleting shipment: ${err.message}`);
     } finally {
