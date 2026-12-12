@@ -1,6 +1,13 @@
 // Shared per-request helpers used by every API Gateway-backed Lambda handler.
-// Response CORS headers stay handler-specific (Allow-Methods/-Headers differ
-// per route), so only the request-id and response-envelope shapes are shared.
+// COMMON_RESPONSE_HEADERS holds the headers every API route sends. Per-route
+// CORS headers (Allow-Methods/-Headers) differ, so each handler spreads the
+// common set and adds its own.
+
+const COMMON_RESPONSE_HEADERS = Object.freeze({
+  "Content-Type": "application/json",
+  "Access-Control-Allow-Origin": "*",
+  "X-Robots-Tag": "noindex, nofollow",
+});
 
 function generateRequestId() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
@@ -16,4 +23,8 @@ function makeJsonResponse(headers) {
   });
 }
 
-module.exports = { generateRequestId, makeJsonResponse };
+module.exports = {
+  COMMON_RESPONSE_HEADERS,
+  generateRequestId,
+  makeJsonResponse,
+};

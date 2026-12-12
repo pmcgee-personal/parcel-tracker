@@ -1,6 +1,14 @@
-const { GetCommand, DeleteCommand, QueryCommand } = require("@aws-sdk/lib-dynamodb");
+const {
+  GetCommand,
+  DeleteCommand,
+  QueryCommand,
+} = require("@aws-sdk/lib-dynamodb");
 const { docClient, SHIPMENTS_TABLE, EVENTS_TABLE } = require("../../lib/ddb");
-const { generateRequestId, makeJsonResponse } = require("../../lib/http");
+const {
+  COMMON_RESPONSE_HEADERS,
+  generateRequestId,
+  makeJsonResponse,
+} = require("../../lib/http");
 const { fetchWithRetry } = require("../../lib/fetchWithRetry");
 const { getShipStationApiKey } = require("../../lib/secrets");
 const { sendNtfyNotification: sendNtfy } = require("../../lib/ntfy");
@@ -9,11 +17,9 @@ const SECRET_NAME = process.env.SECRET_NAME;
 const NTFY_URL = process.env.NTFY_URL;
 
 const RESPONSE_HEADERS = {
-  "Content-Type": "application/json",
-  "Access-Control-Allow-Origin": "*",
+  ...COMMON_RESPONSE_HEADERS,
   "Access-Control-Allow-Methods": "DELETE,OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type,X-Api-Key",
-  "X-Robots-Tag": "noindex, nofollow",
 };
 
 const jsonResponse = makeJsonResponse(RESPONSE_HEADERS);
