@@ -35,7 +35,8 @@ Parameters:
     Description: "Custom domain served by CloudFront"
   SiteCertificateArn:
     Type: String
-    Default: arn:aws:acm:us-east-1:043105573385:certificate/4abb36af-c514-4880-8b6f-10cfb375f3cf
+    # No default: the deploy workflow passes it from the SITE_CERTIFICATE_ARN
+    # GitHub Actions variable, so no account ID lives in this file.
     AllowedPattern: "^arn:aws:acm:us-east-1:[0-9]{12}:certificate/[A-Za-z0-9-]+$"
     Description: "ACM certificate ARN. Must be in us-east-1 and cover SiteDomainName."
 
@@ -62,6 +63,14 @@ Globals:
         Quota:
           Limit: 1000
           Period: DAY
+    # The usage plan above only covers the API-key routes. /webhook has no key,
+    # so it gets its own stage-level throttle. Excess requests get HTTP 429
+    # before they reach the Lambda.
+    MethodSettings:
+      - ResourcePath: "/webhook"
+        HttpMethod: POST
+        ThrottlingRateLimit: 10 # requests per second, steady-state
+        ThrottlingBurstLimit: 20
 
 Resources:
   # DynamoDB table to store high-level shipment details.
@@ -79,6 +88,9 @@ Resources:
       # (PAY_PER_REQUEST) — self-scaling and avoids scan throttling.
       SSESpecification:
         SSEEnabled: true
+      # Continuous backups: restore to any second in the last 35 days.
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
 
   # DynamoDB table to store the timeline of tracking events for each shipment.
   # PK = trackingNumber, SK = occurredAt
@@ -102,6 +114,9 @@ Resources:
       BillingMode: PAY_PER_REQUEST
       SSESpecification:
         SSEEnabled: true
+      # Continuous backups: restore to any second in the last 35 days.
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
 
   # Lambda function to ingest webhook tracking updates from carrier integrations
   WebhookFunction:
@@ -616,6 +631,26 @@ Resources:
         - AuthToken: !Base64
             Fn::Sub: "${SiteUsername}:${SitePassword}"
 
+  # Security headers added to every response CloudFront serves from the bucket.
+  # (The API sits behind API Gateway, not CloudFront, so it is not affected.)
+  FrontendSecurityHeadersPolicy:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub "${AWS::StackName}-security-headers"
+        Comment: "HSTS, nosniff and clickjacking protection for the dashboard"
+        SecurityHeadersConfig:
+          StrictTransportSecurity:
+            AccessControlMaxAgeSec: 31536000 # 1 year
+            IncludeSubdomains: false
+            Preload: false
+            Override: true
+          ContentTypeOptions:
+            Override: true
+          FrameOptions:
+            FrameOption: DENY
+            Override: true
+
   FrontendCloudFront:
     Type: AWS::CloudFront::Distribution
     Properties:
@@ -637,6 +672,7 @@ Resources:
         DefaultCacheBehavior:
           TargetOriginId: S3Origin
           ViewerProtocolPolicy: redirect-to-https
+          ResponseHeadersPolicyId: !Ref FrontendSecurityHeadersPolicy
           ForwardedValues:
             QueryString: false
           FunctionAssociations:
