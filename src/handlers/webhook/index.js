@@ -79,68 +79,86 @@ async function sendPushNotification(
     console.log(`Successfully sent push notification for ${trackingNumber}`);
   }
 }
-
-exports.handler = async (event) => {
-  const requestId = generateRequestId();
-  let tracker; // Will be initialized once we have the tracking number
-  // Avoid logging the full event: webhook bodies contain shipment PII
-  // (signers, geolocation). Per-step logs below reference the tracking number.
-  try {
-    // Verify the request genuinely came from ShipEngine before trusting any of
-    // its contents. Bypass only for local testing (events/event.json has no
-    // signature headers); never set WEBHOOK_VERIFY_DISABLED in a deployment.
-    if (process.env.WEBHOOK_VERIFY_DISABLED === "true") {
-      console.warn(`[${requestId}] WEBHOOK_VERIFY_DISABLED is set`);
-    } else {
-      const verification = await verifyShipEngineSignature(event);
-      if (!verification.ok) {
-        console.warn(
-          `[${requestId}] Rejected webhook (${verification.status}): ${verification.reason}`,
-        );
-        return {
+// Step 1: verify the request genuinely came from ShipEngine, then parse and
+// validate the body. Returns { errorResponse } to send straight back, or
+// { data, trackingNumber } to continue. A malformed JSON body throws, so the
+// handler's catch turns it into a 500 exactly as before.
+async function verifyAndParseRequest(event, requestId) {
+  // Verify the request genuinely came from ShipEngine before trusting any of
+  // its contents. Bypass only for local testing (events/event.json has no
+  // signature headers); never set WEBHOOK_VERIFY_DISABLED in a deployment.
+  if (process.env.WEBHOOK_VERIFY_DISABLED === "true") {
+    console.warn(`[${requestId}] WEBHOOK_VERIFY_DISABLED is set`);
+  } else {
+    const verification = await verifyShipEngineSignature(event);
+    if (!verification.ok) {
+      console.warn(
+        `[${requestId}] Rejected webhook (${verification.status}): ${verification.reason}`,
+      );
+      return {
+        errorResponse: {
           statusCode: verification.status,
           headers: {
             "Content-Type": "application/json",
             "X-Robots-Tag": "noindex, nofollow",
           },
           body: JSON.stringify({ message: "Unauthorized", requestId }),
-        };
-      }
-    }
-
-    if (!event.body) {
-      console.warn(`[${requestId}] Missing request body`);
-      return {
-        statusCode: 400,
-        body: JSON.stringify({ message: "Missing request body", requestId }),
+        },
       };
     }
+  }
 
-    const payload = JSON.parse(event.body);
-    const data = payload.data;
+  if (!event.body) {
+    console.warn(`[${requestId}] Missing request body`);
+    return {
+      errorResponse: {
+        statusCode: 400,
+        body: JSON.stringify({ message: "Missing request body", requestId }),
+      },
+    };
+  }
 
-    if (!data) {
-      console.warn(`[${requestId}] Missing data object in request body`);
-      return {
+  const payload = JSON.parse(event.body);
+  const data = payload.data;
+
+  if (!data) {
+    console.warn(`[${requestId}] Missing data object in request body`);
+    return {
+      errorResponse: {
         statusCode: 400,
         body: JSON.stringify({
           message: "Request body is missing the 'data' object",
           requestId,
         }),
-      };
-    }
+      },
+    };
+  }
 
-    const trackingNumber = data.tracking_number;
-    if (!trackingNumber) {
-      console.warn(`[${requestId}] Missing tracking_number in data`);
-      return {
+  const trackingNumber = data.tracking_number;
+  if (!trackingNumber) {
+    console.warn(`[${requestId}] Missing tracking_number in data`);
+    return {
+      errorResponse: {
         statusCode: 400,
         body: JSON.stringify({
           message: "Missing tracking_number within the 'data' object",
           requestId,
         }),
-      };
-    }
+      },
+    };
+  }
+
+  return { data, trackingNumber };
+}
+exports.handler = async (event) => {
+  const requestId = generateRequestId();
+  let tracker; // Will be initialized once we have the tracking number
+  // Avoid logging the full event: webhook bodies contain shipment PII
+  // (signers, geolocation). Per-step logs below reference the tracking number.
+  try {
+    const request = await verifyAndParseRequest(event, requestId);
+    if (request.errorResponse) return request.errorResponse;
+    const { data, trackingNumber } = request;
 
     tracker = new OperationTracker(requestId, trackingNumber);
 
