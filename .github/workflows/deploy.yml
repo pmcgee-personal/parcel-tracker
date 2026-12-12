@@ -46,6 +46,10 @@ jobs:
           npm ci
           npm audit --audit-level=high
 
+      - name: Run frontend tests
+        working-directory: ./frontend
+        run: npm test # Gate the deploy on the Vitest UI tests (deps installed above)
+
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v5
         with:
