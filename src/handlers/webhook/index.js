@@ -28,7 +28,7 @@ const { generateRequestId } = require("../../lib/http");
 const { sendNtfyNotification } = require("../../lib/ntfy");
 const { buildPushNotification } = require("../../lib/notifications");
 
-// NEW: Helper function to evaluate and send push notifications
+// Helper function to evaluate and send push notifications
 async function sendPushNotification(
   data,
   direction,
@@ -148,7 +148,7 @@ exports.handler = async (event) => {
     let existingEdd = null;
     let direction = null;
     let source = null;
-    let lastOfdDate = null; // NEW: To track when we last sent an OFD alert
+    let lastOfdDate = null; // To track when we last sent an OFD alert
 
     const getResult = await withRetry(
       new GetCommand({
@@ -325,7 +325,6 @@ exports.handler = async (event) => {
     // ==============================================================
     // TRIGGER NOTIFICATION AFTER SUCCESSFUL SHIPMENT UPDATE
     // ==============================================================
-    // NEW: Passed skipOfdNotification as the 4th argument
     await sendPushNotification(data, direction, source, skipOfdNotification);
 
     const trackingEvents = data.events || [];
