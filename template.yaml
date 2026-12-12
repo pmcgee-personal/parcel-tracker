@@ -622,6 +622,26 @@ Resources:
         - AuthToken: !Base64
             Fn::Sub: "${SiteUsername}:${SitePassword}"
 
+  # Security headers added to every response CloudFront serves from the bucket.
+  # (The API sits behind API Gateway, not CloudFront, so it is not affected.)
+  FrontendSecurityHeadersPolicy:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub "${AWS::StackName}-security-headers"
+        Comment: "HSTS, nosniff and clickjacking protection for the dashboard"
+        SecurityHeadersConfig:
+          StrictTransportSecurity:
+            AccessControlMaxAgeSec: 31536000 # 1 year
+            IncludeSubdomains: false
+            Preload: false
+            Override: true
+          ContentTypeOptions:
+            Override: true
+          FrameOptions:
+            FrameOption: DENY
+            Override: true
+
   FrontendCloudFront:
     Type: AWS::CloudFront::Distribution
     Properties:
@@ -643,6 +663,7 @@ Resources:
         DefaultCacheBehavior:
           TargetOriginId: S3Origin
           ViewerProtocolPolicy: redirect-to-https
+          ResponseHeadersPolicyId: !Ref FrontendSecurityHeadersPolicy
           ForwardedValues:
             QueryString: false
           FunctionAssociations:
