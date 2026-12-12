@@ -5,18 +5,16 @@ const {
   scanAll,
   queryEventsForTracking,
 } = require("../../lib/ddb");
-const { generateRequestId, makeJsonResponse } = require("../../lib/http");
+const {
+  COMMON_RESPONSE_HEADERS,
+  generateRequestId,
+  makeJsonResponse,
+} = require("../../lib/http");
 
 const DEFAULT_PAGE_SIZE = 10;
 const MAX_PAGE_SIZE = 50;
 
-const RESPONSE_HEADERS = {
-  "Content-Type": "application/json",
-  "Access-Control-Allow-Origin": "*",
-  "X-Robots-Tag": "noindex, nofollow",
-};
-
-const jsonResponse = makeJsonResponse(RESPONSE_HEADERS);
+const jsonResponse = makeJsonResponse(COMMON_RESPONSE_HEADERS);
 
 exports.handler = async (event) => {
   const requestId = generateRequestId();

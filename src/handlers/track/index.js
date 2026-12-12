@@ -11,18 +11,20 @@ const {
   getCarrierCalendarDate,
   parseCarrierTimestamp,
 } = require("../../lib/dates");
-const { generateRequestId, makeJsonResponse } = require("../../lib/http");
+const {
+  COMMON_RESPONSE_HEADERS,
+  generateRequestId,
+  makeJsonResponse,
+} = require("../../lib/http");
 const { fetchWithRetry } = require("../../lib/fetchWithRetry");
 const { getShipStationApiKey } = require("../../lib/secrets");
 
 const SECRET_NAME = process.env.SECRET_NAME;
 
 const RESPONSE_HEADERS = {
-  "Content-Type": "application/json",
-  "Access-Control-Allow-Origin": "*",
+  ...COMMON_RESPONSE_HEADERS,
   "Access-Control-Allow-Methods": "POST,OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type",
-  "X-Robots-Tag": "noindex, nofollow",
 };
 
 const jsonResponse = makeJsonResponse(RESPONSE_HEADERS);

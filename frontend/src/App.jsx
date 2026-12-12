@@ -1,42 +1,27 @@
-import { useEffect, useState, useCallback } from "react";
+import { useState } from "react";
 import ShipmentForm from "./components/ShipmentForm";
 import ShipmentCard from "./components/ShipmentCard";
 import { getStatusStyle, getLabelGeneratedDate } from "./utils/shipmentHelpers";
-import {
-  sanitizeTrackingNumber,
-  sanitizeCarrier,
-  sanitizeTextField,
-} from "./utils/sanitize";
-
-const PAGE_SIZE = 10;
+import useShipments from "./hooks/useShipments";
 
 export default function App() {
-  const [shipments, setShipments] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  // Form Controls
-  const [newTracking, setNewTracking] = useState("");
-  const [newCarrier, setNewCarrier] = useState("");
-  const [newDirection, setNewDirection] = useState("Inbound");
-  const [newServiceLevel, setNewServiceLevel] = useState("");
-  const [newSource, setNewSource] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [actionMessage, setActionMessage] = useState({ type: "", text: "" });
+  const {
+    shipments,
+    loading,
+    error,
+    page,
+    totalPages,
+    fetchShipments,
+    addShipment,
+    deleteShipment,
+  } = useShipments();
 
   // Expandable Dropdowns
   const [expandedShipments, setExpandedShipments] = useState(new Set());
 
-  // Pagination state — newest shipments first, page 1 is always the newest page.
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-
   // Delete confirmation state
   const [deleteConfirmation, setDeleteConfirmation] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
-
-  const API_URL = import.meta.env.VITE_API_BASE_URL;
-  const API_KEY = import.meta.env.VITE_API_KEY;
 
   const toggleRow = (trackingNumber) => {
     const newExpanded = new Set(expandedShipments);
@@ -48,156 +33,16 @@ export default function App() {
     setExpandedShipments(newExpanded);
   };
 
-  const fetchShipments = useCallback(
-    async (targetPage = 1) => {
-      try {
-        setLoading(true);
-        const url = new URL(API_URL);
-        url.searchParams.set("page", String(targetPage));
-        url.searchParams.set("pageSize", String(PAGE_SIZE));
-
-        const response = await fetch(url.toString(), {
-          headers: { "x-api-key": API_KEY },
-        });
-        if (!response.ok) {
-          throw new Error(`API error: ${response.statusText}`);
-        }
-
-        const responseData = await response.json();
-        const shipmentList = responseData.shipments || [];
-        const pagination = responseData.pagination || null;
-
-        setShipments(shipmentList);
-        setPage(pagination?.page || targetPage);
-        setTotalPages(pagination?.totalPages || 1);
-        setError(null);
-      } catch (err) {
-        console.error("Failed to fetch shipments:", err);
-        setError("Could not load shipments. Please check your API deployment.");
-      } finally {
-        setLoading(false);
-      }
-    },
-    [API_URL, API_KEY],
-  );
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    fetchShipments(1);
-  }, [fetchShipments]);
-
-  const validateForm = (tracking = newTracking, carrier = newCarrier) => {
-    // Sanitize inputs first
-    const sanitizedTracking = sanitizeTrackingNumber(tracking);
-    const sanitizedCarrier = sanitizeCarrier(carrier);
-
-    if (!sanitizedTracking) {
-      return { valid: false, error: "Tracking number is required" };
-    }
-
-    if (sanitizedTracking.length < 3) {
-      return {
-        valid: false,
-        error: "Tracking number must be at least 3 characters",
-      };
-    }
-
-    if (!sanitizedCarrier) {
-      return { valid: false, error: "Carrier selection is required" };
-    }
-
-    const sanitizedServiceLevel = sanitizeTextField(newServiceLevel, 100);
-    if (sanitizedServiceLevel.length > 100) {
-      return { valid: false, error: "Service level is too long" };
-    }
-
-    const sanitizedSource = sanitizeTextField(newSource, 100);
-    if (sanitizedSource.length > 100) {
-      return { valid: false, error: "Source is too long" };
-    }
-
-    return { valid: true };
-  };
-
-  const isFormValid = validateForm().valid;
-
-  const handleAddShipment = async (e) => {
-    e.preventDefault();
-
-    const validation = validateForm();
-    if (!validation.valid) {
-      setActionMessage({ type: "error", text: validation.error });
-      return;
-    }
-
-    setIsSubmitting(true);
-    setActionMessage({ type: "", text: "" });
-
-    try {
-      // Sanitize all inputs before sending to API
-      const sanitizedTracking = sanitizeTrackingNumber(newTracking);
-      const sanitizedCarrier = sanitizeCarrier(newCarrier);
-      const sanitizedServiceLevel = sanitizeTextField(newServiceLevel, 100);
-      const sanitizedSource = sanitizeTextField(newSource, 100);
-
-      const response = await fetch(API_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-api-key": API_KEY },
-        body: JSON.stringify({
-          trackingNumber: sanitizedTracking,
-          carrier: sanitizedCarrier,
-          direction: newDirection,
-          serviceLevel: sanitizedServiceLevel,
-          source: sanitizedSource,
-        }),
-      });
-
-      if (!response.ok) throw new Error("Failed to add tracking number");
-
-      setActionMessage({
-        type: "success",
-        text: `Successfully added ${sanitizedTracking}`,
-      });
-
-      setNewTracking("");
-      setNewCarrier("");
-      setNewDirection("Inbound");
-      setNewServiceLevel("");
-      setNewSource("");
-      // New shipment is the newest, so it lands on page 1.
-      await fetchShipments(1);
-      setTimeout(() => setActionMessage({ type: "", text: "" }), 3000);
-    } catch (err) {
-      setActionMessage({ type: "error", text: err.message });
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
   const handleDeleteConfirm = async () => {
     if (!deleteConfirmation) return;
 
     setIsDeleting(true);
 
     try {
-      const response = await fetch(
-        `${API_URL}/${deleteConfirmation.trackingNumber}`,
-        {
-          method: "DELETE",
-          headers: { "x-api-key": API_KEY },
-        },
-      );
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || "Failed to delete shipment");
-      }
-
-      alert("Shipment deleted successfully");
-      setDeleteConfirmation(null);
-      // If that was the only shipment on this page, step back a page.
-      const nextPage = shipments.length === 1 && page > 1 ? page - 1 : page;
-      await fetchShipments(nextPage);
+      await deleteShipment(deleteConfirmation.trackingNumber, () => {
+        alert("Shipment deleted successfully");
+        setDeleteConfirmation(null);
+      });
     } catch (err) {
       alert(`Error deleting shipment: ${err.message}`);
     } finally {
@@ -223,22 +68,11 @@ export default function App() {
 
         {/* Control Panel */}
         <ShipmentForm
-          tracking={newTracking}
-          setTracking={setNewTracking}
-          carrier={newCarrier}
-          setCarrier={setNewCarrier}
-          direction={newDirection}
-          setDirection={setNewDirection}
-          serviceLevel={newServiceLevel}
-          setServiceLevel={setNewServiceLevel}
-          source={newSource}
-          setSource={setNewSource}
-          isSubmitting={isSubmitting}
-          isFormValid={isFormValid}
-          onSubmit={handleAddShipment}
           loading={loading}
           onRefresh={() => fetchShipments(page)}
-          actionMessage={actionMessage}
+          onAddShipment={addShipment}
+          // New shipment is the newest, so it lands on page 1.
+          onAdded={() => fetchShipments(1)}
         />
 
         {/* Load/Error/Empty States */}
@@ -339,7 +173,7 @@ export default function App() {
                         key={shipment.trackingNumber}
                         shipment={shipment}
                         isExpanded={expandedShipments.has(
-                          shipment.trackingNumber
+                          shipment.trackingNumber,
                         )}
                         onToggleExpand={toggleRow}
                         onDelete={handleDeleteRequest}
@@ -379,7 +213,9 @@ export default function App() {
         {deleteConfirmation && (
           <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
             <div className="bg-slate-800 border border-slate-700 rounded-lg shadow-2xl max-w-md w-full p-6">
-              <h2 className="text-xl font-bold text-white mb-4">Delete Shipment?</h2>
+              <h2 className="text-xl font-bold text-white mb-4">
+                Delete Shipment?
+              </h2>
               <p className="text-slate-300 mb-6">
                 Are you sure you want to delete shipment{" "}
                 <span className="font-semibold text-cyan-400">
@@ -389,13 +225,16 @@ export default function App() {
               </p>
               <div className="space-y-2 mb-6 text-sm text-slate-400">
                 <p>
-                  <span className="font-medium text-slate-300">Carrier:</span> {deleteConfirmation.carrier}
+                  <span className="font-medium text-slate-300">Carrier:</span>{" "}
+                  {deleteConfirmation.carrier}
                 </p>
                 <p>
-                  <span className="font-medium text-slate-300">Direction:</span> {deleteConfirmation.direction}
+                  <span className="font-medium text-slate-300">Direction:</span>{" "}
+                  {deleteConfirmation.direction}
                 </p>
                 <p>
-                  <span className="font-medium text-slate-300">Status:</span> {deleteConfirmation.statusDescription}
+                  <span className="font-medium text-slate-300">Status:</span>{" "}
+                  {deleteConfirmation.statusDescription}
                 </p>
               </div>
               <div className="flex gap-3">
