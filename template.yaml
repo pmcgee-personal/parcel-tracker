@@ -79,6 +79,9 @@ Resources:
       # (PAY_PER_REQUEST) — self-scaling and avoids scan throttling.
       SSESpecification:
         SSEEnabled: true
+      # Continuous backups: restore to any second in the last 35 days.
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
 
   # DynamoDB table to store the timeline of tracking events for each shipment.
   # PK = trackingNumber, SK = occurredAt
@@ -102,6 +105,9 @@ Resources:
       BillingMode: PAY_PER_REQUEST
       SSESpecification:
         SSEEnabled: true
+      # Continuous backups: restore to any second in the last 35 days.
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
 
   # Lambda function to ingest webhook tracking updates from carrier integrations
   WebhookFunction:
