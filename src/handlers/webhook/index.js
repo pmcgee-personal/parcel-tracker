@@ -150,6 +150,79 @@ async function verifyAndParseRequest(event, requestId) {
 
   return { data, trackingNumber };
 }
+// Step 2: load the shipment's current state and compare the stored estimated
+// delivery date with the incoming one. A failed fetch is recorded on the
+// tracker and tolerated (the webhook still gets processed with no history).
+async function loadShipmentAndDetectDateChange(
+  data,
+  trackingNumber,
+  requestId,
+  tracker,
+) {
+  let existingEdd = null;
+  let direction = null;
+  let source = null;
+  let lastOfdDate = null; // To track when we last sent an OFD alert
+
+  const getResult = await withRetry(
+    new GetCommand({
+      TableName: SHIPMENTS_TABLE,
+      Key: { trackingNumber },
+    }),
+    docClient,
+    null,
+    {
+      requestId,
+      operationName: "FetchShipment",
+    },
+  );
+
+  tracker.recordFetch(
+    getResult.success,
+    getResult.error,
+    getResult.attempt,
+    getResult.errorType,
+    getResult.isTransient,
+  );
+
+  if (getResult.success && getResult.data?.Item) {
+    existingEdd = getResult.data.Item.estimatedDeliveryDate || null;
+    direction = getResult.data.Item.direction || null;
+    source = getResult.data.Item.source || null;
+    lastOfdDate = getResult.data.Item.lastOfdDate || null; // NEW
+  } else if (!getResult.success) {
+    console.warn(
+      `[${requestId}] Could not retrieve existing shipment (transient=${getResult.isTransient}):`,
+      getResult.errorType,
+    );
+  }
+
+  const incomingEddRaw = data.estimated_delivery_date || null;
+  const incomingEdd = incomingEddRaw
+    ? parseCarrierTimestamp(incomingEddRaw).toISOString()
+    : null;
+
+  const existingDateString = getCarrierCalendarDate(existingEdd);
+  const incomingDateString = getCarrierCalendarDate(incomingEdd);
+
+  // A genuine change of CALENDAR date (not just a timestamp-format flip).
+  const dateChanged = Boolean(
+    existingDateString &&
+    incomingDateString &&
+    existingDateString !== incomingDateString,
+  );
+
+  return {
+    existingEdd,
+    direction,
+    source,
+    lastOfdDate,
+    incomingEdd,
+    existingDateString,
+    incomingDateString,
+    dateChanged,
+  };
+}
 exports.handler = async (event) => {
   const requestId = generateRequestId();
   let tracker; // Will be initialized once we have the tracking number
@@ -162,44 +235,22 @@ exports.handler = async (event) => {
 
     tracker = new OperationTracker(requestId, trackingNumber);
 
-    // 1. Fetch the existing shipment to check for date changes & grab metadata
-    let existingEdd = null;
-    let direction = null;
-    let source = null;
-    let lastOfdDate = null; // To track when we last sent an OFD alert
-
-    const getResult = await withRetry(
-      new GetCommand({
-        TableName: SHIPMENTS_TABLE,
-        Key: { trackingNumber },
-      }),
-      docClient,
-      null,
-      {
-        requestId,
-        operationName: "FetchShipment",
-      },
+    // 1. Load the existing shipment and compare estimated delivery dates
+    const {
+      existingEdd,
+      direction,
+      source,
+      lastOfdDate,
+      incomingEdd,
+      existingDateString,
+      incomingDateString,
+      dateChanged,
+    } = await loadShipmentAndDetectDateChange(
+      data,
+      trackingNumber,
+      requestId,
+      tracker,
     );
-
-    tracker.recordFetch(
-      getResult.success,
-      getResult.error,
-      getResult.attempt,
-      getResult.errorType,
-      getResult.isTransient,
-    );
-
-    if (getResult.success && getResult.data?.Item) {
-      existingEdd = getResult.data.Item.estimatedDeliveryDate || null;
-      direction = getResult.data.Item.direction || null;
-      source = getResult.data.Item.source || null;
-      lastOfdDate = getResult.data.Item.lastOfdDate || null; // NEW
-    } else if (!getResult.success) {
-      console.warn(
-        `[${requestId}] Could not retrieve existing shipment (transient=${getResult.isTransient}):`,
-        getResult.errorType,
-      );
-    }
 
     // Find the most recent event from the incoming webhook payload.
     // Copy before sorting so we don't mutate the original payload array.
@@ -208,14 +259,6 @@ exports.handler = async (event) => {
           (a, b) => new Date(b.occurred_at) - new Date(a.occurred_at),
         )[0]
       : undefined;
-
-    const incomingEddRaw = data.estimated_delivery_date || null;
-    const incomingEdd = incomingEddRaw
-      ? parseCarrierTimestamp(incomingEddRaw).toISOString()
-      : null;
-
-    const existingDateString = getCarrierCalendarDate(existingEdd);
-    const incomingDateString = getCarrierCalendarDate(incomingEdd);
 
     const isOutForDelivery = isOutForDeliveryEvent(data);
 
@@ -261,11 +304,7 @@ exports.handler = async (event) => {
     }
 
     // 3. If the CALENDAR dates differ, dynamically add the history append logic
-    if (
-      existingDateString &&
-      incomingDateString &&
-      existingDateString !== incomingDateString
-    ) {
+    if (dateChanged) {
       console.log(
         `Detected EDD date change via webhook from ${existingDateString} to ${incomingDateString}. Logging history.`,
       );
