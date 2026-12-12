@@ -79,6 +79,7 @@ async function sendPushNotification(
     console.log(`Successfully sent push notification for ${trackingNumber}`);
   }
 }
+
 // Step 1: verify the request genuinely came from ShipEngine, then parse and
 // validate the body. Returns { errorResponse } to send straight back, or
 // { data, trackingNumber } to continue. A malformed JSON body throws, so the
@@ -150,9 +151,81 @@ async function verifyAndParseRequest(event, requestId) {
 
   return { data, trackingNumber };
 }
+
 // Step 2: load the shipment's current state and compare the stored estimated
 // delivery date with the incoming one. A failed fetch is recorded on the
 // tracker and tolerated (the webhook still gets processed with no history).
+async function loadShipmentAndDetectDateChange(
+  data,
+  trackingNumber,
+  requestId,
+  tracker,
+) {
+  let existingEdd = null;
+  let direction = null;
+  let source = null;
+  let lastOfdDate = null; // To track when we last sent an OFD alert
+
+  const getResult = await withRetry(
+    new GetCommand({
+      TableName: SHIPMENTS_TABLE,
+      Key: { trackingNumber },
+    }),
+    docClient,
+    null,
+    {
+      requestId,
+      operationName: "FetchShipment",
+    },
+  );
+
+  tracker.recordFetch(
+    getResult.success,
+    getResult.error,
+    getResult.attempt,
+    getResult.errorType,
+    getResult.isTransient,
+  );
+
+  if (getResult.success && getResult.data?.Item) {
+    existingEdd = getResult.data.Item.estimatedDeliveryDate || null;
+    direction = getResult.data.Item.direction || null;
+    source = getResult.data.Item.source || null;
+    lastOfdDate = getResult.data.Item.lastOfdDate || null; // NEW
+  } else if (!getResult.success) {
+    console.warn(
+      `[${requestId}] Could not retrieve existing shipment (transient=${getResult.isTransient}):`,
+      getResult.errorType,
+    );
+  }
+
+  const incomingEddRaw = data.estimated_delivery_date || null;
+  const incomingEdd = incomingEddRaw
+    ? parseCarrierTimestamp(incomingEddRaw).toISOString()
+    : null;
+
+  const existingDateString = getCarrierCalendarDate(existingEdd);
+  const incomingDateString = getCarrierCalendarDate(incomingEdd);
+
+  // A genuine change of CALENDAR date (not just a timestamp-format flip).
+  const dateChanged = Boolean(
+    existingDateString &&
+    incomingDateString &&
+    existingDateString !== incomingDateString,
+  );
+
+  return {
+    existingEdd,
+    direction,
+    source,
+    lastOfdDate,
+    incomingEdd,
+    existingDateString,
+    incomingDateString,
+    dateChanged,
+  };
+}
+
 // Step 3: build the DynamoDB Update for the shipment row. Pure apart from the
 // clock and a log line. Returns the command params plus whether the
 // out-for-delivery push should be skipped (already sent today).
@@ -246,76 +319,7 @@ function buildShipmentUpdate({
 
   return { shipmentParams, skipOfdNotification };
 }
-async function loadShipmentAndDetectDateChange(
-  data,
-  trackingNumber,
-  requestId,
-  tracker,
-) {
-  let existingEdd = null;
-  let direction = null;
-  let source = null;
-  let lastOfdDate = null; // To track when we last sent an OFD alert
 
-  const getResult = await withRetry(
-    new GetCommand({
-      TableName: SHIPMENTS_TABLE,
-      Key: { trackingNumber },
-    }),
-    docClient,
-    null,
-    {
-      requestId,
-      operationName: "FetchShipment",
-    },
-  );
-
-  tracker.recordFetch(
-    getResult.success,
-    getResult.error,
-    getResult.attempt,
-    getResult.errorType,
-    getResult.isTransient,
-  );
-
-  if (getResult.success && getResult.data?.Item) {
-    existingEdd = getResult.data.Item.estimatedDeliveryDate || null;
-    direction = getResult.data.Item.direction || null;
-    source = getResult.data.Item.source || null;
-    lastOfdDate = getResult.data.Item.lastOfdDate || null; // NEW
-  } else if (!getResult.success) {
-    console.warn(
-      `[${requestId}] Could not retrieve existing shipment (transient=${getResult.isTransient}):`,
-      getResult.errorType,
-    );
-  }
-
-  const incomingEddRaw = data.estimated_delivery_date || null;
-  const incomingEdd = incomingEddRaw
-    ? parseCarrierTimestamp(incomingEddRaw).toISOString()
-    : null;
-
-  const existingDateString = getCarrierCalendarDate(existingEdd);
-  const incomingDateString = getCarrierCalendarDate(incomingEdd);
-
-  // A genuine change of CALENDAR date (not just a timestamp-format flip).
-  const dateChanged = Boolean(
-    existingDateString &&
-    incomingDateString &&
-    existingDateString !== incomingDateString,
-  );
-
-  return {
-    existingEdd,
-    direction,
-    source,
-    lastOfdDate,
-    incomingEdd,
-    existingDateString,
-    incomingDateString,
-    dateChanged,
-  };
-}
 // Step 4: write the payload's events. Events already stored (recognised by
 // identity) are skipped up front; the rest are written concurrently, each with
 // its own conditional put and per-event tracking. Returns the counts used in
@@ -412,19 +416,102 @@ async function writeEvents({ data, trackingNumber, requestId, tracker }) {
 
   return { newEventsCount, duplicateEventsCount, failedEventsCount };
 }
+
+// Step 5a: log the outcome and build the HTTP response. 500 only if there were
+// permanent failures, 207 for partial success, 200 when everything succeeded.
+function buildWebhookResponse({
+  trackingNumber,
+  requestId,
+  tracker,
+  newEventsCount,
+  duplicateEventsCount,
+  failedEventsCount,
+}) {
+  const trackerSummary = tracker.getSummary();
+  const hasEventFailures = failedEventsCount > 0;
+  const hasPermanentFailures = tracker.hadPermanentFailures();
+
+  if (hasEventFailures) {
+    console.warn(
+      `[${requestId}] Partial webhook processing for ${trackingNumber}: ${newEventsCount} new, ${duplicateEventsCount} duplicates, ${failedEventsCount} failed`,
+    );
+  } else {
+    console.log(
+      `[${requestId}] Successfully processed webhook for ${trackingNumber}: ${newEventsCount} new, ${duplicateEventsCount} duplicates`,
+    );
+  }
+
+  // Determine response status: 500 only if permanent failures, 207 for partial, 200 for all success
+  const statusCode = hasPermanentFailures ? 500 : hasEventFailures ? 207 : 200;
+
+  return {
+    statusCode,
+    headers: {
+      "Content-Type": "application/json",
+      "X-Robots-Tag": "noindex, nofollow",
+    },
+    body: JSON.stringify({
+      message:
+        statusCode === 200
+          ? "Webhook processed successfully"
+          : statusCode === 207
+            ? "Webhook processed with partial failures"
+            : "Webhook processing failed",
+      shipment: trackingNumber,
+      newEventsAdded: newEventsCount,
+      duplicatesIgnored: duplicateEventsCount,
+      failedEventWrites: failedEventsCount,
+      requestId,
+      operationResults: trackerSummary,
+    }),
+  };
+}
+
+// Step 5b: build the response for an unexpected error. Transient AWS errors
+// (5xx/429) become 503 so ShipEngine retries; everything else is a 500.
+function buildErrorResponse(error, requestId) {
+  const errorType =
+    error.code || error.name || error.constructor.name || "UnknownError";
+  const isTransient =
+    error.$metadata?.httpStatusCode >= 500 ||
+    error.$metadata?.httpStatusCode === 429;
+
+  console.error(
+    `[${requestId}] Error handling webhook: error=${errorType} type=${isTransient ? "transient" : "permanent"} message=${error.message}`,
+  );
+
+  const statusCode = isTransient ? 503 : 500;
+
+  return {
+    statusCode,
+    headers: {
+      "Content-Type": "application/json",
+      "X-Robots-Tag": "noindex, nofollow",
+    },
+    body: JSON.stringify({
+      message:
+        statusCode === 503
+          ? "Service temporarily unavailable - please retry"
+          : "Internal Server Error",
+      requestId,
+    }),
+  };
+}
+
 exports.handler = async (event) => {
   const requestId = generateRequestId();
   let tracker; // Will be initialized once we have the tracking number
   // Avoid logging the full event: webhook bodies contain shipment PII
   // (signers, geolocation). Per-step logs below reference the tracking number.
   try {
+    // Step 1: verify the signature and validate the request
     const request = await verifyAndParseRequest(event, requestId);
     if (request.errorResponse) return request.errorResponse;
     const { data, trackingNumber } = request;
 
     tracker = new OperationTracker(requestId, trackingNumber);
 
-    // 1. Load the existing shipment and compare estimated delivery dates
+    // Step 2: load the existing shipment and compare estimated delivery dates
     const {
       existingEdd,
       direction,
@@ -443,7 +530,7 @@ exports.handler = async (event) => {
 
     const isOutForDelivery = isOutForDeliveryEvent(data);
 
-    // 2. Build the Update parameters
+    // Step 3: build the Update parameters
     const update = buildShipmentUpdate({
       data,
       trackingNumber,
@@ -457,6 +544,8 @@ exports.handler = async (event) => {
     });
     const { shipmentParams } = update;
     let skipOfdNotification = update.skipOfdNotification;
+
+    // Apply the update (the push below only fires if it succeeds)
     console.log(
       `[${requestId}] Updating shipment details for: ${trackingNumber}`,
     );
@@ -510,78 +599,20 @@ exports.handler = async (event) => {
     // ==============================================================
     await sendPushNotification(data, direction, source, skipOfdNotification);
 
-    // 4. Write the events
+    // Step 4: write the events
     const { newEventsCount, duplicateEventsCount, failedEventsCount } =
       await writeEvents({ data, trackingNumber, requestId, tracker });
 
-    const trackerSummary = tracker.getSummary();
-    const hasEventFailures = failedEventsCount > 0;
-    const hasPermanentFailures = tracker.hadPermanentFailures();
-
-    if (hasEventFailures) {
-      console.warn(
-        `[${requestId}] Partial webhook processing for ${trackingNumber}: ${newEventsCount} new, ${duplicateEventsCount} duplicates, ${failedEventsCount} failed`,
-      );
-    } else {
-      console.log(
-        `[${requestId}] Successfully processed webhook for ${trackingNumber}: ${newEventsCount} new, ${duplicateEventsCount} duplicates`,
-      );
-    }
-
-    // Determine response status: 500 only if permanent failures, 207 for partial, 200 for all success
-    const statusCode = hasPermanentFailures
-      ? 500
-      : hasEventFailures
-        ? 207
-        : 200;
-
-    return {
-      statusCode,
-      headers: {
-        "Content-Type": "application/json",
-        "X-Robots-Tag": "noindex, nofollow",
-      },
-      body: JSON.stringify({
-        message:
-          statusCode === 200
-            ? "Webhook processed successfully"
-            : statusCode === 207
-              ? "Webhook processed with partial failures"
-              : "Webhook processing failed",
-        shipment: trackingNumber,
-        newEventsAdded: newEventsCount,
-        duplicatesIgnored: duplicateEventsCount,
-        failedEventWrites: failedEventsCount,
-        requestId,
-        operationResults: trackerSummary,
-      }),
-    };
+    // Step 5: build the response
+    return buildWebhookResponse({
+      trackingNumber,
+      requestId,
+      tracker,
+      newEventsCount,
+      duplicateEventsCount,
+      failedEventsCount,
+    });
   } catch (error) {
-    const errorType =
-      error.code || error.name || error.constructor.name || "UnknownError";
-    const isTransient =
-      error.$metadata?.httpStatusCode >= 500 ||
-      error.$metadata?.httpStatusCode === 429;
-
-    console.error(
-      `[${requestId}] Error handling webhook: error=${errorType} type=${isTransient ? "transient" : "permanent"} message=${error.message}`,
-    );
-
-    const statusCode = isTransient ? 503 : 500;
-
-    return {
-      statusCode,
-      headers: {
-        "Content-Type": "application/json",
-        "X-Robots-Tag": "noindex, nofollow",
-      },
-      body: JSON.stringify({
-        message:
-          statusCode === 503
-            ? "Service temporarily unavailable - please retry"
-            : "Internal Server Error",
-        requestId,
-      }),
-    };
+    return buildErrorResponse(error, requestId);
   }
 };
