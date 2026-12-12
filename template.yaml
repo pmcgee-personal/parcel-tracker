@@ -35,7 +35,8 @@ Parameters:
     Description: "Custom domain served by CloudFront"
   SiteCertificateArn:
     Type: String
-    Default: arn:aws:acm:us-east-1:043105573385:certificate/4abb36af-c514-4880-8b6f-10cfb375f3cf
+    # No default: the deploy workflow passes it from the SITE_CERTIFICATE_ARN
+    # GitHub Actions variable, so no account ID lives in this file.
     AllowedPattern: "^arn:aws:acm:us-east-1:[0-9]{12}:certificate/[A-Za-z0-9-]+$"
     Description: "ACM certificate ARN. Must be in us-east-1 and cover SiteDomainName."
 
