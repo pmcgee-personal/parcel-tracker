@@ -61,3 +61,21 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  template-lint:
+    name: Template lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install cfn-lint
+        run: pip install "cfn-lint==1.63.0"
+
+      - name: Lint template.yaml
+        run: cfn-lint template.yaml
