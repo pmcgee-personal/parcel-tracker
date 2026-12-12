@@ -12,6 +12,9 @@ const {
 const { fetchWithRetry } = require("../../lib/fetchWithRetry");
 const { getShipStationApiKey } = require("../../lib/secrets");
 const { sendNtfyNotification: sendNtfy } = require("../../lib/ntfy");
+const {
+  buildWebhookStopFailureNotification,
+} = require("../../lib/notifications");
 
 const SECRET_NAME = process.env.SECRET_NAME;
 const NTFY_URL = process.env.NTFY_URL;
@@ -30,12 +33,11 @@ const DELETABLE_STATUSES = new Set(["NY", "AC", "IT"]);
 // Send ntfy notification about a webhook stop failure. Return value is
 // intentionally ignored at call sites: this fires from an already-degraded
 // path (ShipEngine stop-tracking failed) and has no further fallback.
-const sendNtfyNotification = (message) =>
-  sendNtfy(NTFY_URL, message, {
-    title: "Parcel Tracker Alert",
-    priority: "high",
-    tags: "warning",
-  });
+const notifyWebhookStopFailure = (trackingNumber) => {
+  const { message, title, priority, tags } =
+    buildWebhookStopFailureNotification(trackingNumber);
+  return sendNtfy(NTFY_URL, message, { title, priority, tags });
+};
 
 // Delete all events for a tracking number
 const deleteEvents = async (trackingNumber, requestId) => {
@@ -190,9 +192,7 @@ exports.handler = async (event) => {
           );
 
           // Send ntfy notification about the webhook stop failure
-          await sendNtfyNotification(
-            `⚠️ Parcel Tracker: Failed to stop tracking webhooks for ${trackingNumber}. The shipment was deleted locally, but carrier webhooks may still send updates.`,
-          );
+          await notifyWebhookStopFailure(trackingNumber);
         } else {
           console.log(
             `[${requestId}] Successfully stopped tracking webhooks for ${trackingNumber}`,
@@ -206,9 +206,7 @@ exports.handler = async (event) => {
         );
 
         // Send ntfy notification about the webhook stop failure
-        await sendNtfyNotification(
-          `⚠️ Parcel Tracker: Failed to stop tracking webhooks for ${trackingNumber}. The shipment was deleted locally, but carrier webhooks may still send updates.`,
-        );
+        await notifyWebhookStopFailure(trackingNumber);
       }
     }
 

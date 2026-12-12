@@ -1,6 +1,10 @@
 const { UpdateCommand } = require("@aws-sdk/lib-dynamodb");
 const { docClient, SHIPMENTS_TABLE, scanAll } = require("../../lib/ddb");
 const { sendNtfyNotification: sendNtfy } = require("../../lib/ntfy");
+const {
+  STALE_PUSH_HEADERS,
+  buildStaleNotification,
+} = require("../../lib/notifications");
 
 const NTFY_URL = process.env.NTFY_URL;
 const STALE_THRESHOLD_MS = 48 * 60 * 60 * 1000; // 48 hours
@@ -36,9 +40,7 @@ async function monitorStaleness() {
         continue;
       }
 
-      const lastEventTime = new Date(
-        shipment.lastEventTimestamp,
-      ).getTime();
+      const lastEventTime = new Date(shipment.lastEventTimestamp).getTime();
       const timeSinceLastEvent = now - lastEventTime;
 
       // Check if stale
@@ -55,7 +57,9 @@ async function monitorStaleness() {
             carrier: shipment.carrier || "unknown",
             status: shipment.statusDescription || "Unknown",
             lastEventTime: shipment.lastEventTimestamp,
-            hoursWithoutUpdate: Math.round(timeSinceLastEvent / (60 * 60 * 1000)),
+            hoursWithoutUpdate: Math.round(
+              timeSinceLastEvent / (60 * 60 * 1000),
+            ),
           });
         }
       }
@@ -76,8 +80,7 @@ async function monitorStaleness() {
     console.log(`Found ${staleShipments.length} stale shipments to notify`);
 
     const trackingNumbers = staleShipments.map((s) => s.trackingNumber);
-    // Emoji lives in the body (UTF-8 safe), never in a header (Latin-1/ByteString only).
-    const message = `⏳ No events for ${staleShipments.length} shipment(s): ${trackingNumbers.join(", ")}`;
+    const { message } = buildStaleNotification(trackingNumbers);
 
     const notified = await sendNtfyNotification(message);
 
@@ -133,11 +136,7 @@ async function monitorStaleness() {
 // Send ntfy notification. Returns true only when the push was actually
 // delivered — callers must not treat a falsy return as "handled".
 function sendNtfyNotification(message) {
-  return sendNtfy(NTFY_URL, message, {
-    title: "No Events",
-    priority: "default",
-    tags: "hourglass",
-  });
+  return sendNtfy(NTFY_URL, message, STALE_PUSH_HEADERS);
 }
 
 // Lambda handler

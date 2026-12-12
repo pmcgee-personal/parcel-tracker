@@ -71,4 +71,40 @@ function buildPushNotification({ kind, direction, source, trackingNumber }) {
   };
 }
 
-module.exports = { buildPushNotification };
+// --- Operational pushes (not tied to a shipment event or direction) ---------
+//
+// Emoji are written as \u escapes so an editor can't mangle the code points.
+// Headers stay Latin-1 (see above); the emoji lives only in the message body.
+
+// Title/Priority/Tags for the stale-shipment push.
+const STALE_PUSH_HEADERS = Object.freeze({
+  title: "No Events",
+  priority: "default",
+  tags: "hourglass",
+});
+
+// trackingNumbers: array of tracking numbers with no recent events.
+function buildStaleNotification(trackingNumbers) {
+  return {
+    ...STALE_PUSH_HEADERS,
+    message: `\u23F3 No events for ${trackingNumbers.length} shipment(s): ${trackingNumbers.join(", ")}`,
+  };
+}
+
+// Sent when a shipment was deleted locally but ShipEngine could not be told
+// to stop sending webhooks for it.
+function buildWebhookStopFailureNotification(trackingNumber) {
+  return {
+    title: "Parcel Tracker Alert",
+    priority: "high",
+    tags: "warning",
+    message: `\u26A0\uFE0F Parcel Tracker: Failed to stop tracking webhooks for ${trackingNumber}. The shipment was deleted locally, but carrier webhooks may still send updates.`,
+  };
+}
+
+module.exports = {
+  buildPushNotification,
+  STALE_PUSH_HEADERS,
+  buildStaleNotification,
+  buildWebhookStopFailureNotification,
+};
