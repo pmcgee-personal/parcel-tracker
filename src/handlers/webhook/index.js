@@ -316,6 +316,102 @@ async function loadShipmentAndDetectDateChange(
     dateChanged,
   };
 }
+// Step 4: write the payload's events. Events already stored (recognised by
+// identity) are skipped up front; the rest are written concurrently, each with
+// its own conditional put and per-event tracking. Returns the counts used in
+// the response.
+async function writeEvents({ data, trackingNumber, requestId, tracker }) {
+  const trackingEvents = data.events || [];
+
+  // Recognise events this shipment already has before writing. The conditional
+  // put below only catches an exact occurredAt collision, and the webhook and
+  // GET /v1/tracking feeds disagree on that value, so the same carrier scan
+  // would otherwise land twice under two different sort keys. See eventIdentity
+  // in src/lib/events.js for why the comparison is on carrier_occurred_at.
+  let existingEvents = [];
+  try {
+    existingEvents = await queryEventIdentities(trackingNumber);
+  } catch (error) {
+    // Non-fatal: fall through to writing everything and let the conditional put
+    // catch exact-key duplicates. Worst case is the previous behaviour.
+    console.warn(
+      `[${requestId}] Could not load existing events for dedup: ${error.name || error.message}`,
+    );
+  }
+
+  const { toWrite: validEvents, duplicates: knownDuplicatesCount } =
+    dedupeIncomingEvents(trackingEvents, existingEvents);
+
+  // Write events concurrently with per-event tracking. Each keeps its conditional put
+  // so duplicates (same occurredAt) are skipped — BatchWrite can't express that condition.
+  const eventWritePromises = validEvents.map((trackingEvent, index) =>
+    (async () => {
+      const writeResult = await withRetry(
+        new PutCommand({
+          TableName: EVENTS_TABLE,
+          Item: mapTrackingEvent(trackingNumber, trackingEvent),
+          ConditionExpression: "attribute_not_exists(occurredAt)",
+        }),
+        docClient,
+        null,
+        {
+          requestId,
+          operationName: `WriteEvent[${index}]`,
+        },
+      );
+
+      // Track the event write
+      if (writeResult.errorType === "ConditionalCheckFailedException") {
+        // This is an expected duplicate, log as info
+        console.info(
+          `[${requestId}] op=WriteEvent[${index}] error=ConditionalCheckFailedException type=expected reason=duplicate`,
+        );
+        tracker.recordEventWrite(
+          index,
+          true,
+          null,
+          writeResult.attempt,
+          "duplicate",
+          false,
+        );
+        return { status: "duplicate", index };
+      } else if (writeResult.success) {
+        tracker.recordEventWrite(
+          index,
+          true,
+          null,
+          writeResult.attempt,
+          null,
+          false,
+        );
+        return { status: "new", index };
+      } else {
+        // Actual write failure
+        tracker.recordEventWrite(
+          index,
+          false,
+          writeResult.error,
+          writeResult.attempt,
+          writeResult.errorType,
+          writeResult.isTransient,
+        );
+        return { status: "failed", index, error: writeResult.errorType };
+      }
+    })(),
+  );
+
+  const results = await Promise.all(eventWritePromises);
+
+  const newEventsCount = results.filter((r) => r.status === "new").length;
+  // Duplicates now come from two places: those recognised up front by identity,
+  // and those the conditional put rejected on an exact occurredAt collision.
+  const duplicateEventsCount =
+    results.filter((r) => r.status === "duplicate").length +
+    knownDuplicatesCount;
+  const failedEventsCount = results.filter((r) => r.status === "failed").length;
+
+  return { newEventsCount, duplicateEventsCount, failedEventsCount };
+}
 exports.handler = async (event) => {
   const requestId = generateRequestId();
   let tracker; // Will be initialized once we have the tracking number
@@ -414,96 +510,9 @@ exports.handler = async (event) => {
     // ==============================================================
     await sendPushNotification(data, direction, source, skipOfdNotification);
 
-    const trackingEvents = data.events || [];
-
-    // Recognise events this shipment already has before writing. The conditional
-    // put below only catches an exact occurredAt collision, and the webhook and
-    // GET /v1/tracking feeds disagree on that value, so the same carrier scan
-    // would otherwise land twice under two different sort keys. See eventIdentity
-    // in src/lib/events.js for why the comparison is on carrier_occurred_at.
-    let existingEvents = [];
-    try {
-      existingEvents = await queryEventIdentities(trackingNumber);
-    } catch (error) {
-      // Non-fatal: fall through to writing everything and let the conditional put
-      // catch exact-key duplicates. Worst case is the previous behaviour.
-      console.warn(
-        `[${requestId}] Could not load existing events for dedup: ${error.name || error.message}`,
-      );
-    }
-
-    const { toWrite: validEvents, duplicates: knownDuplicatesCount } =
-      dedupeIncomingEvents(trackingEvents, existingEvents);
-
-    // Write events concurrently with per-event tracking. Each keeps its conditional put
-    // so duplicates (same occurredAt) are skipped — BatchWrite can't express that condition.
-    const eventWritePromises = validEvents.map((trackingEvent, index) =>
-      (async () => {
-        const writeResult = await withRetry(
-          new PutCommand({
-            TableName: EVENTS_TABLE,
-            Item: mapTrackingEvent(trackingNumber, trackingEvent),
-            ConditionExpression: "attribute_not_exists(occurredAt)",
-          }),
-          docClient,
-          null,
-          {
-            requestId,
-            operationName: `WriteEvent[${index}]`,
-          },
-        );
-
-        // Track the event write
-        if (writeResult.errorType === "ConditionalCheckFailedException") {
-          // This is an expected duplicate, log as info
-          console.info(
-            `[${requestId}] op=WriteEvent[${index}] error=ConditionalCheckFailedException type=expected reason=duplicate`,
-          );
-          tracker.recordEventWrite(
-            index,
-            true,
-            null,
-            writeResult.attempt,
-            "duplicate",
-            false,
-          );
-          return { status: "duplicate", index };
-        } else if (writeResult.success) {
-          tracker.recordEventWrite(
-            index,
-            true,
-            null,
-            writeResult.attempt,
-            null,
-            false,
-          );
-          return { status: "new", index };
-        } else {
-          // Actual write failure
-          tracker.recordEventWrite(
-            index,
-            false,
-            writeResult.error,
-            writeResult.attempt,
-            writeResult.errorType,
-            writeResult.isTransient,
-          );
-          return { status: "failed", index, error: writeResult.errorType };
-        }
-      })(),
-    );
-
-    const results = await Promise.all(eventWritePromises);
-
-    const newEventsCount = results.filter((r) => r.status === "new").length;
-    // Duplicates now come from two places: those recognised up front by identity,
-    // and those the conditional put rejected on an exact occurredAt collision.
-    const duplicateEventsCount =
-      results.filter((r) => r.status === "duplicate").length +
-      knownDuplicatesCount;
-    const failedEventsCount = results.filter(
-      (r) => r.status === "failed",
-    ).length;
+    // 4. Write the events
+    const { newEventsCount, duplicateEventsCount, failedEventsCount } =
+      await writeEvents({ data, trackingNumber, requestId, tracker });
 
     const trackerSummary = tracker.getSummary();
     const hasEventFailures = failedEventsCount > 0;
