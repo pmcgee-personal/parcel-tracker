@@ -18,18 +18,17 @@ const DriftBadge = ({
   ariaLabel,
   body,
   footer,
-  pulse = false,
 }) => {
   const [showTooltip, setShowTooltip] = useState(false);
 
   return (
-    <div className="relative flex items-center gap-1.5">
+    <div className="relative flex items-center gap-2">
       <span className="text-white font-medium">{formattedDate}</span>
       <button
         onClick={() => setShowTooltip((v) => !v)}
         onMouseEnter={() => setShowTooltip(true)}
         onMouseLeave={() => setShowTooltip(false)}
-        className={`${iconColor} ${pulse ? "animate-pulse" : ""} transition-colors cursor-pointer hover:opacity-80 p-1 rounded`}
+        className={`${iconColor} transition-colors cursor-pointer hover:opacity-80 p-1 rounded`}
         aria-label={ariaLabel}
         aria-expanded={showTooltip}
       >
@@ -50,7 +49,7 @@ const DriftBadge = ({
           <p className="text-slate-300 leading-relaxed">{body}</p>
           {footer && (
             <>
-              <div className="border-t border-slate-800 my-1.5"></div>
+              <div className="border-t border-slate-800 my-2"></div>
               <p className="text-[10px] text-slate-500">{footer}</p>
             </>
           )}
@@ -70,7 +69,6 @@ DriftBadge.propTypes = {
   ariaLabel: PropTypes.string.isRequired,
   body: PropTypes.node.isRequired,
   footer: PropTypes.node,
-  pulse: PropTypes.bool,
 };
 
 const ROSE = {
@@ -105,25 +103,21 @@ const ESTIMATE_TONES = {
     ...ROSE,
     driftText: "Delivery Delayed",
     Icon: ArrowDownIcon,
-    pulse: true,
   },
   early: {
     ...EMERALD,
     driftText: "Arriving Early",
     Icon: ArrowUpIcon,
-    pulse: true,
   },
   changed: {
     ...AMBER,
     driftText: "Date Changed",
     Icon: AlertCircleIcon,
-    pulse: true,
   },
   passed: {
     ...AMBER,
     driftText: "Estimate Passed",
     Icon: AlertCircleIcon,
-    pulse: true,
   },
 };
 
@@ -139,7 +133,7 @@ export const EstimatedDeliveryWithHistory = ({ shipment }) => {
     return <span className="text-slate-300">{formattedCurrentDate}</span>;
   }
 
-  const { iconColor, titleColor, driftText, Icon, pulse } = presentation;
+  const { iconColor, titleColor, driftText, Icon } = presentation;
   const formattedOriginalDate = formatDay(drift.originalDate);
 
   // Never rescheduled, just overdue: nothing to compare against.
@@ -165,7 +159,6 @@ export const EstimatedDeliveryWithHistory = ({ shipment }) => {
       ariaLabel={`${driftText}: originally ${formattedOriginalDate}`}
       body={body}
       footer={trailFooter(drift)}
-      pulse={pulse}
     />
   );
 };

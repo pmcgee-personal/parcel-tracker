@@ -191,7 +191,7 @@ export default function App() {
               <button
                 onClick={() => fetchShipments(page - 1)}
                 disabled={loading || page <= 1}
-                className="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed text-slate-300 rounded-full text-sm font-semibold transition-all border border-slate-700 shadow-md"
+                className="px-5 py-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed text-slate-300 rounded-full text-sm font-semibold transition-colors border border-slate-700 shadow-md"
               >
                 Previous
               </button>
@@ -201,7 +201,7 @@ export default function App() {
               <button
                 onClick={() => fetchShipments(page + 1)}
                 disabled={loading || page >= totalPages}
-                className="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed text-slate-300 rounded-full text-sm font-semibold transition-all border border-slate-700 shadow-md"
+                className="px-5 py-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed text-slate-300 rounded-full text-sm font-semibold transition-colors border border-slate-700 shadow-md"
               >
                 Next
               </button>

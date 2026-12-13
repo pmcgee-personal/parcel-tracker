@@ -1,1 +1,8 @@
 @import "tailwindcss";
+
+/* One easing curve and one default duration for every transition-* utility,
+   so hover and focus feedback all move the same way. */
+@theme {
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
