@@ -10,6 +10,7 @@ const {
   generateRequestId,
   makeJsonResponse,
 } = require("../../lib/http");
+const { canDeleteShipment } = require("../../lib/deleteRule");
 
 const DEFAULT_PAGE_SIZE = 10;
 const MAX_PAGE_SIZE = 50;
@@ -53,7 +54,14 @@ exports.handler = async (event) => {
     const totalItems = shipmentItems.length;
     const totalPages = Math.max(Math.ceil(totalItems / pageSize), 1);
     const start = (page - 1) * pageSize;
-    const pageItems = shipmentItems.slice(start, start + pageSize);
+    // Tell the UI which shipments can be deleted, so the rule lives only in
+    // the backend (src/lib/deleteRule.js).
+    const pageItems = shipmentItems
+      .slice(start, start + pageSize)
+      .map((shipment) => ({
+        ...shipment,
+        canDelete: canDeleteShipment(shipment),
+      }));
 
     console.log(
       `[${requestId}] Returning ${pageItems.length} of ${totalItems} shipments (page ${page} of ${totalPages})`,

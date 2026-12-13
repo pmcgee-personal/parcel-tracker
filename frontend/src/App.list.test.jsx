@@ -17,9 +17,8 @@ import App from "./App";
 const API_URL = "https://api.test/shipments";
 const API_KEY = "test-key";
 
-// The list endpoint tells the UI whether a shipment can be deleted. Until the
-// backend sends canDelete itself, mocked responses carry the value the current
-// rule (NY, AC, IT) would give, so these tests behave the same either way.
+// The list endpoint tells the UI whether a shipment can be deleted. Mocked
+// responses carry canDelete the way the backend rule (NY, AC, IT) sets it.
 const DELETABLE_STATUSES = new Set(["NY", "AC", "IT"]);
 
 const shipment = (trackingNumber, statusCode = "IT") => ({
@@ -254,6 +253,37 @@ describe("deleting a shipment", () => {
     ).toBeNull();
     expect(
       screen.queryByRole("button", { name: "Delete shipment OFD1" }),
+    ).toBeNull();
+  });
+
+  it("trusts canDelete from the API, not the status", async () => {
+    pages[1] = () =>
+      pageBody(
+        [
+          { ...shipment("DEL1", "DE"), canDelete: true },
+          { ...shipment("ITX1", "IT"), canDelete: false },
+        ],
+        1,
+        1,
+      );
+    render(<App />);
+    await screen.findByText("DEL1");
+
+    expect(deleteButton("DEL1")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Delete shipment ITX1" }),
+    ).toBeNull();
+  });
+
+  it("hides Delete when the API response has no canDelete field", async () => {
+    const { canDelete, ...withoutFlag } = shipment("OLD1", "IT");
+    expect(canDelete).toBe(true);
+    pages[1] = () => pageBody([withoutFlag], 1, 1);
+    render(<App />);
+    await screen.findByText("OLD1");
+
+    expect(
+      screen.queryByRole("button", { name: "Delete shipment OLD1" }),
     ).toBeNull();
   });
 

@@ -204,3 +204,42 @@ test("List handler - returns every stored field unchanged, whatever the status, 
     });
   });
 });
+
+test("List handler - canDelete is true only for NY, AC and IT shipments", async () => {
+  const withStatus = (trackingNumber, statusCode, day) => ({
+    ...shipment(trackingNumber, `2026-03-0${day}T00:00:00Z`),
+    statusCode,
+  });
+  const cases = [
+    ["NY", true],
+    ["AC", true],
+    ["IT", true],
+    ["OFD", false],
+    ["DE", false],
+    ["EX", false],
+  ];
+  mockShipments = cases.map(([code], i) =>
+    withStatus(`C-${code}`, code, 9 - i),
+  );
+  queryEventsForTrackingCalls = [];
+
+  const response = await handler({ queryStringParameters: null });
+  const body = JSON.parse(response.body);
+
+  assert.deepEqual(
+    body.shipments.map((s) => [s.trackingNumber, s.canDelete]),
+    cases.map(([code, expected]) => [`C-${code}`, expected]),
+  );
+});
+
+test("List handler - a shipment with no statusCode gets canDelete false", async () => {
+  mockShipments = [
+    { trackingNumber: "NOSTATUS", lastEventTimestamp: "2026-03-01T00:00:00Z" },
+  ];
+  queryEventsForTrackingCalls = [];
+
+  const response = await handler({ queryStringParameters: null });
+  const body = JSON.parse(response.body);
+
+  assert.strictEqual(body.shipments[0].canDelete, false);
+});
