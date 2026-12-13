@@ -6,6 +6,7 @@ import {
   DeliveredOnWithDrift,
 } from "../DriftIndicator";
 import EventTimeline from "./EventTimeline";
+import { getCarrierName } from "../utils/shipmentHelpers";
 import {
   ChevronDownIcon,
   ChevronRightIcon,
@@ -61,7 +62,7 @@ export default function ShipmentCard({
         {/* Tracking Info */}
         <td className="px-3 sm:px-6 py-4 whitespace-nowrap">
           <div>
-            <div className="text-xs sm:text-sm font-semibold text-fg tracking-wide break-all sm:break-normal">
+            <div className="font-mono tabular-nums text-xs sm:text-sm font-medium text-fg break-all sm:break-normal">
               {trackingUrl ? (
                 <a
                   href={trackingUrl}
@@ -76,12 +77,10 @@ export default function ShipmentCard({
                 shipment.trackingNumber
               )}
             </div>
-            <div className="text-xs text-fg-3 uppercase mt-0.5 font-medium tracking-wider">
-              {shipment.carrier}{" "}
+            <div className="text-xs text-fg-3 mt-0.5">
+              {getCarrierName(shipment.carrier)}{" "}
               {shipment.serviceLevel && (
-                <span className="text-fg-3 normal-case italic text-[10px] sm:text-xs">
-                  — {shipment.serviceLevel}
-                </span>
+                <span className="text-fg-3">· {shipment.serviceLevel}</span>
               )}
             </div>
           </div>
@@ -105,7 +104,7 @@ export default function ShipmentCard({
         {/* Status */}
         <td className="px-3 sm:px-6 py-4 whitespace-nowrap">
           <span
-            className="inline-flex items-center gap-2 py-1 text-[10px] sm:text-xs font-bold uppercase tracking-wide text-fg"
+            className="inline-flex items-center gap-2 py-1 text-xs font-medium text-fg"
             aria-label={`Status: ${shipment.statusDescription}`}
           >
             <span
@@ -117,17 +116,17 @@ export default function ShipmentCard({
         </td>
 
         {/* Est Delivery (Mobile + Desktop, With Drift Component) */}
-        <td className="px-3 sm:px-6 py-4 whitespace-nowrap text-sm text-fg-2">
+        <td className="px-3 sm:px-6 py-4 whitespace-nowrap text-sm tabular-nums text-fg-2">
           <EstimatedDeliveryWithHistory shipment={shipment} />
         </td>
 
         {/* Label Gen. */}
-        <td className="hidden lg:table-cell px-6 py-4 whitespace-nowrap text-sm text-fg-2">
+        <td className="hidden lg:table-cell px-6 py-4 whitespace-nowrap text-sm tabular-nums text-fg-2">
           {getLabelGeneratedDate(shipment) || "—"}
         </td>
 
         {/* Shipped On */}
-        <td className="hidden md:table-cell px-6 py-4 whitespace-nowrap text-sm text-fg-2">
+        <td className="hidden md:table-cell px-6 py-4 whitespace-nowrap text-sm tabular-nums text-fg-2">
           {shipment.shipDate
             ? new Date(shipment.shipDate).toLocaleDateString(undefined, {
                 month: "short",
@@ -137,7 +136,7 @@ export default function ShipmentCard({
         </td>
 
         {/* Delivered On (With Drift Component) */}
-        <td className="hidden md:table-cell px-6 py-4 whitespace-nowrap text-sm text-fg-2">
+        <td className="hidden md:table-cell px-6 py-4 whitespace-nowrap text-sm tabular-nums text-fg-2">
           <DeliveredOnWithDrift shipment={shipment} />
         </td>
 

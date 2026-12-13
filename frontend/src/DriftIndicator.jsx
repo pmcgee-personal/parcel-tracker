@@ -23,7 +23,7 @@ const DriftBadge = ({
 
   return (
     <div className="relative flex items-center gap-2">
-      <span className="text-fg font-medium">{formattedDate}</span>
+      <span className="text-fg font-medium tabular-nums">{formattedDate}</span>
       <button
         onClick={() => setShowTooltip((v) => !v)}
         onMouseEnter={() => setShowTooltip(true)}
@@ -43,7 +43,9 @@ const DriftBadge = ({
           >
             ×
           </button>
-          <p className={`font-bold ${titleColor} mb-1 flex items-center gap-1`}>
+          <p
+            className={`font-medium ${titleColor} mb-1 flex items-center gap-1`}
+          >
             {driftText}
           </p>
           <p className="text-fg-2 leading-relaxed">{body}</p>
@@ -101,22 +103,22 @@ const trailFooter = (drift) =>
 const ESTIMATE_TONES = {
   delayed: {
     ...NEGATIVE,
-    driftText: "Delivery Delayed",
+    driftText: "Delivery delayed",
     Icon: ArrowDownIcon,
   },
   early: {
     ...POSITIVE,
-    driftText: "Arriving Early",
+    driftText: "Arriving early",
     Icon: ArrowUpIcon,
   },
   changed: {
     ...ATTENTION,
-    driftText: "Date Changed",
+    driftText: "Date changed",
     Icon: AlertCircleIcon,
   },
   passed: {
     ...ATTENTION,
-    driftText: "Estimate Passed",
+    driftText: "Estimate passed",
     Icon: AlertCircleIcon,
   },
 };
@@ -143,7 +145,8 @@ export const EstimatedDeliveryWithHistory = ({ shipment }) => {
     ) : (
       <>
         Originally scheduled for{" "}
-        <strong className="text-fg">{formattedOriginalDate}</strong>.
+        <strong className="text-fg font-medium">{formattedOriginalDate}</strong>
+        .
         {drift.isOverdue &&
           ` The current estimate (${formattedCurrentDate}) has passed with no delivery scan.`}
       </>
@@ -177,8 +180,8 @@ export const DeliveredOnWithDrift = ({ shipment }) => {
   const formattedOriginalDate = formatDay(drift.originalDate);
   const { iconColor, titleColor, driftText, Icon } =
     drift.tone === "late"
-      ? { ...NEGATIVE, driftText: "Delivered Late", Icon: ArrowDownIcon }
-      : { ...POSITIVE, driftText: "Delivered Early", Icon: ArrowUpIcon };
+      ? { ...NEGATIVE, driftText: "Delivered late", Icon: ArrowDownIcon }
+      : { ...POSITIVE, driftText: "Delivered early", Icon: ArrowUpIcon };
 
   return (
     <DriftBadge
@@ -191,7 +194,10 @@ export const DeliveredOnWithDrift = ({ shipment }) => {
       body={
         <>
           Originally expected on{" "}
-          <strong className="text-fg">{formattedOriginalDate}</strong>.
+          <strong className="text-fg font-medium">
+            {formattedOriginalDate}
+          </strong>
+          .
         </>
       }
       footer={trailFooter(drift)}

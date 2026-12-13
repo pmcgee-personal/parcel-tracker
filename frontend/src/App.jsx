@@ -1,7 +1,11 @@
 import { useState } from "react";
 import ShipmentForm from "./components/ShipmentForm";
 import ShipmentCard from "./components/ShipmentCard";
-import { getStatusDot, getLabelGeneratedDate } from "./utils/shipmentHelpers";
+import {
+  getStatusDot,
+  getLabelGeneratedDate,
+  getCarrierName,
+} from "./utils/shipmentHelpers";
 import useShipments from "./hooks/useShipments";
 
 export default function App() {
@@ -58,11 +62,11 @@ export default function App() {
     <div className="min-h-screen bg-page text-fg py-12 px-4 sm:px-6 lg:px-8 font-sans">
       <div className="max-w-7xl mx-auto">
         <header className="mb-10 text-center">
-          <h1 className="text-4xl font-extrabold tracking-tight text-fg sm:text-5xl">
+          <h1 className="text-4xl font-semibold tracking-tight text-fg sm:text-5xl">
             Where Is My Order?
           </h1>
           <p className="mt-3 text-lg text-fg-2">
-            Real-time inbound and outbound shipments
+            Inbound and outbound parcels, and how each delivery date has moved
           </p>
         </header>
 
@@ -111,55 +115,55 @@ export default function App() {
                       ></th>
                       <th
                         scope="col"
-                        className="px-6 py-4 text-left text-xs font-semibold text-fg-3 uppercase tracking-wider"
+                        className="px-6 py-4 text-left text-xs font-medium text-fg-3"
                       >
-                        Carrier & Tracking
+                        Carrier & tracking
                       </th>
                       <th
                         scope="col"
-                        className="hidden sm:table-cell px-6 py-4 text-left text-xs font-semibold text-fg-3 uppercase tracking-wider"
+                        className="hidden sm:table-cell px-6 py-4 text-left text-xs font-medium text-fg-3"
                       >
                         Direction
                       </th>
                       <th
                         scope="col"
-                        className="px-6 py-4 text-left text-xs font-semibold text-fg-3 uppercase tracking-wider"
+                        className="px-6 py-4 text-left text-xs font-medium text-fg-3"
                       >
                         Status
                       </th>
                       <th
                         scope="col"
-                        className="px-3 sm:px-6 py-4 text-left text-xs font-semibold text-fg-3 uppercase tracking-wider"
+                        className="px-3 sm:px-6 py-4 text-left text-xs font-medium text-fg-3"
                       >
-                        Est. Delivery
+                        Estimated delivery
                       </th>
                       <th
                         scope="col"
-                        className="hidden lg:table-cell px-6 py-4 text-left text-xs font-semibold text-fg-3 uppercase tracking-wider"
+                        className="hidden lg:table-cell px-6 py-4 text-left text-xs font-medium text-fg-3"
                       >
-                        Label Gen.
+                        Label created
                       </th>
                       <th
                         scope="col"
-                        className="hidden md:table-cell px-6 py-4 text-left text-xs font-semibold text-fg-3 uppercase tracking-wider"
+                        className="hidden md:table-cell px-6 py-4 text-left text-xs font-medium text-fg-3"
                       >
-                        Shipped On
+                        Shipped
                       </th>
                       <th
                         scope="col"
-                        className="hidden md:table-cell px-6 py-4 text-left text-xs font-semibold text-fg-3 uppercase tracking-wider"
+                        className="hidden md:table-cell px-6 py-4 text-left text-xs font-medium text-fg-3"
                       >
-                        Delivered On
+                        Delivered
                       </th>
                       <th
                         scope="col"
-                        className="hidden lg:table-cell px-6 py-4 text-left text-xs font-semibold text-fg-3 uppercase tracking-wider"
+                        className="hidden lg:table-cell px-6 py-4 text-left text-xs font-medium text-fg-3"
                       >
-                        Last Activity
+                        Last activity
                       </th>
                       <th
                         scope="col"
-                        className="px-3 sm:px-6 py-4 text-center text-xs font-semibold text-fg-3 uppercase tracking-wider"
+                        className="px-3 sm:px-6 py-4 text-center text-xs font-medium text-fg-3"
                       >
                         Actions
                       </th>
@@ -211,12 +215,12 @@ export default function App() {
         {deleteConfirmation && (
           <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
             <div className="bg-raised border border-line rounded-lg max-w-md w-full p-6">
-              <h2 className="text-xl font-bold text-fg mb-4">
-                Delete Shipment?
+              <h2 className="text-xl font-semibold text-fg mb-4">
+                Delete shipment?
               </h2>
               <p className="text-fg-2 mb-6">
                 Are you sure you want to delete shipment{" "}
-                <span className="font-semibold text-fg">
+                <span className="font-mono tabular-nums text-fg">
                   {deleteConfirmation.trackingNumber}
                 </span>
                 ? This action cannot be undone.
@@ -224,7 +228,7 @@ export default function App() {
               <div className="space-y-2 mb-6 text-sm text-fg-2">
                 <p>
                   <span className="font-medium text-fg-3">Carrier:</span>{" "}
-                  {deleteConfirmation.carrier}
+                  {getCarrierName(deleteConfirmation.carrier)}
                 </p>
                 <p>
                   <span className="font-medium text-fg-3">Direction:</span>{" "}

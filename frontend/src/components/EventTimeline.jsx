@@ -6,8 +6,8 @@ export default function EventTimeline({ events }) {
   return (
     <div className="border border-line rounded-xl overflow-hidden bg-page">
       <div className="bg-card px-5 py-3 border-b border-line flex justify-between items-center">
-        <h4 className="text-xs font-bold text-fg-3 uppercase tracking-widest">
-          Tracking Events & Timeline
+        <h4 className="text-sm font-medium text-fg-2">
+          Tracking events & timeline
         </h4>
         <span className="text-xs text-fg-3 font-medium">
           Total events: {events.length}
@@ -17,22 +17,22 @@ export default function EventTimeline({ events }) {
         <table className="min-w-full divide-y divide-line text-sm">
           <thead className="bg-deep/60">
             <tr>
-              <th className="px-5 py-3 text-left text-xs font-semibold text-fg-3 uppercase tracking-wider">
+              <th className="px-5 py-3 text-left text-xs font-medium text-fg-3">
                 <button
                   onClick={() => setSortAsc(!sortAsc)}
                   className="flex items-center gap-2 hover:text-fg transition-colors"
                   title={sortAsc ? "Sort newest first" : "Sort oldest first"}
                 >
-                  Occurred At
+                  Occurred at
                   <span className="text-[10px] ml-1">
                     {sortAsc ? "↑ Oldest" : "↓ Newest"}
                   </span>
                 </button>
               </th>
-              <th className="px-5 py-3 text-left text-xs font-semibold text-fg-3 uppercase tracking-wider">
+              <th className="px-5 py-3 text-left text-xs font-medium text-fg-3">
                 Description
               </th>
-              <th className="px-5 py-3 text-left text-xs font-semibold text-fg-3 uppercase tracking-wider">
+              <th className="px-5 py-3 text-left text-xs font-medium text-fg-3">
                 Location
               </th>
             </tr>
@@ -59,7 +59,7 @@ export default function EventTimeline({ events }) {
                     key={index}
                     className="hover:bg-raised/40 transition-colors"
                   >
-                    <td className="px-5 py-3 whitespace-nowrap text-fg-2 font-mono text-xs">
+                    <td className="px-5 py-3 whitespace-nowrap text-fg-2 font-mono tabular-nums text-xs">
                       {event.carrierOccurredAt || event.occurredAt
                         ? new Date(
                             event.carrierOccurredAt || event.occurredAt,
@@ -69,8 +69,8 @@ export default function EventTimeline({ events }) {
                     <td className="px-5 py-3 text-fg font-medium text-xs">
                       {event.description}
                     </td>
-                    <td className="px-5 py-3 text-fg-2 text-xs italic">
-                      {location || "In Transit"}
+                    <td className="px-5 py-3 text-fg-2 text-xs">
+                      {location || "In transit"}
                     </td>
                   </tr>
                 );
@@ -78,7 +78,7 @@ export default function EventTimeline({ events }) {
           </tbody>
         </table>
       ) : (
-        <div className="p-6 text-center text-sm text-fg-3 italic">
+        <div className="p-6 text-center text-sm text-fg-3">
           No events recorded yet.
         </div>
       )}

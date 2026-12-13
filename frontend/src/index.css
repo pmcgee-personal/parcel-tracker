@@ -21,6 +21,12 @@
   --color-positive: #4cc38a;
   --color-negative: #e5484d;
 
+  /* Geist for text, Geist Mono for tracking numbers and timestamps. The
+     system stacks are the fallback while the font files load. */
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono:
+    "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+
   /* One easing curve and one default duration for every transition-* utility,
      so hover and focus feedback all move the same way. */
   --default-transition-duration: 150ms;

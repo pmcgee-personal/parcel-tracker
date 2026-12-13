@@ -16,6 +16,17 @@ export const getStatusDot = (code) => {
   }
 };
 
+// The API stores the carrier as a code (stamps_com). Show the name people know.
+// Only the carriers the add form offers are listed; anything else is shown
+// exactly as the API sent it rather than guessed at.
+const CARRIER_NAMES = {
+  fedex: "FedEx",
+  ups: "UPS",
+  stamps_com: "USPS",
+};
+
+export const getCarrierName = (code) => CARRIER_NAMES[code] ?? code;
+
 const localDay = (date) => new Date(date).setHours(0, 0, 0, 0);
 
 // The ordered trail of calendar days the carrier has promised, oldest first,

@@ -111,7 +111,7 @@ export default function ShipmentForm({
         >
           <input
             type="text"
-            placeholder="Tracking Number"
+            placeholder="Tracking number"
             value={tracking}
             onChange={(e) => setTracking(e.target.value)}
             required
@@ -128,7 +128,7 @@ export default function ShipmentForm({
             className="bg-raised border border-line rounded-lg px-4 py-2 text-sm text-fg placeholder:text-fg-3 focus:outline-none focus:border-accent"
           >
             <option value="" disabled>
-              Select Carrier
+              Select carrier
             </option>
             <option value="fedex">FedEx</option>
             <option value="ups">UPS</option>
@@ -136,7 +136,7 @@ export default function ShipmentForm({
           </select>
           <input
             type="text"
-            placeholder="Service Level"
+            placeholder="Service level"
             value={serviceLevel}
             onChange={(e) => setServiceLevel(e.target.value)}
             aria-label="Service level (optional)"
@@ -165,7 +165,7 @@ export default function ShipmentForm({
             aria-label="Add tracking number"
             className="sm:col-span-2 lg:col-auto bg-accent hover:bg-accent-hover disabled:bg-raised disabled:text-fg-3 disabled:cursor-not-allowed text-page px-5 py-2 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap"
           >
-            {isSubmitting ? "Adding..." : "Add Shipment"}
+            {isSubmitting ? "Adding..." : "Add shipment"}
           </button>
         </form>
 
@@ -176,7 +176,7 @@ export default function ShipmentForm({
           aria-label="Refresh shipment list"
         >
           <RefreshIcon animated={loading} />
-          Refresh Table
+          Refresh table
         </button>
       </div>
 

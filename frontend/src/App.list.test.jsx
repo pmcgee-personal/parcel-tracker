@@ -295,7 +295,7 @@ describe("deleting a shipment", () => {
 
     await user.click(deleteButton("AAA111"));
 
-    const dialog = screen.getByText("Delete Shipment?").parentElement;
+    const dialog = screen.getByText("Delete shipment?").parentElement;
     expect(within(dialog).getByText("AAA111")).toBeInTheDocument();
     expect(
       within(dialog).getByText(/This action cannot be undone/),
@@ -304,7 +304,7 @@ describe("deleting a shipment", () => {
 
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
-    expect(screen.queryByText("Delete Shipment?")).toBeNull();
+    expect(screen.queryByText("Delete shipment?")).toBeNull();
     expect(deleteCalls()).toHaveLength(0);
     expect(alertMock).not.toHaveBeenCalled();
   });
@@ -335,7 +335,7 @@ describe("deleting a shipment", () => {
 
     await waitFor(() => expect(screen.queryByText("BBB222")).toBeNull());
     expect(screen.getByText("CCC333")).toBeInTheDocument();
-    expect(screen.queryByText("Delete Shipment?")).toBeNull();
+    expect(screen.queryByText("Delete shipment?")).toBeNull();
     expect(screen.getByText("Page 2 of 3")).toBeInTheDocument();
     expect(getPages()).toEqual(["1", "2", "2"]);
   });
@@ -412,7 +412,7 @@ describe("deleting a shipment", () => {
         "Error deleting shipment: Carrier says no",
       ),
     );
-    expect(screen.getByText("Delete Shipment?")).toBeInTheDocument();
+    expect(screen.getByText("Delete shipment?")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Delete" })).toBeEnabled();
     expect(getPages()).toEqual(["1"]);
   });
