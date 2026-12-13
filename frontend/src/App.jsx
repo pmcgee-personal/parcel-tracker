@@ -87,7 +87,7 @@ export default function App() {
         )}
 
         {error && (
-          <div className="bg-card border border-line p-4 rounded-lg mb-8">
+          <div className="bg-card border border-line p-4 rounded-xl mb-8">
             <p className="text-sm text-negative">{error}</p>
           </div>
         )}
@@ -115,55 +115,55 @@ export default function App() {
                       ></th>
                       <th
                         scope="col"
-                        className="px-6 py-4 text-left text-xs font-medium text-fg-3"
+                        className="px-4 py-4 text-left text-xs font-medium text-fg-3"
                       >
                         Carrier & tracking
                       </th>
                       <th
                         scope="col"
-                        className="hidden sm:table-cell px-6 py-4 text-left text-xs font-medium text-fg-3"
+                        className="hidden sm:table-cell px-4 py-4 text-left text-xs font-medium text-fg-3"
                       >
                         Direction
                       </th>
                       <th
                         scope="col"
-                        className="px-6 py-4 text-left text-xs font-medium text-fg-3"
+                        className="px-4 py-4 text-left text-xs font-medium text-fg-3"
                       >
                         Status
                       </th>
                       <th
                         scope="col"
-                        className="px-3 sm:px-6 py-4 text-left text-xs font-medium text-fg-3"
+                        className="px-3 sm:px-4 py-4 text-left text-xs font-medium text-fg-3"
                       >
                         Estimated delivery
                       </th>
                       <th
                         scope="col"
-                        className="hidden lg:table-cell px-6 py-4 text-left text-xs font-medium text-fg-3"
+                        className="hidden xl:table-cell px-4 py-4 text-left text-xs font-medium text-fg-3"
                       >
                         Label created
                       </th>
                       <th
                         scope="col"
-                        className="hidden md:table-cell px-6 py-4 text-left text-xs font-medium text-fg-3"
+                        className="hidden md:table-cell px-4 py-4 text-left text-xs font-medium text-fg-3"
                       >
                         Shipped
                       </th>
                       <th
                         scope="col"
-                        className="hidden md:table-cell px-6 py-4 text-left text-xs font-medium text-fg-3"
+                        className="hidden md:table-cell px-4 py-4 text-left text-xs font-medium text-fg-3"
                       >
                         Delivered
                       </th>
                       <th
                         scope="col"
-                        className="hidden lg:table-cell px-6 py-4 text-left text-xs font-medium text-fg-3"
+                        className="hidden xl:table-cell px-4 py-4 text-left text-xs font-medium text-fg-3"
                       >
                         Last activity
                       </th>
                       <th
                         scope="col"
-                        className="px-3 sm:px-6 py-4 text-center text-xs font-medium text-fg-3"
+                        className="px-3 sm:px-4 py-4 text-center text-xs font-medium text-fg-3"
                       >
                         Actions
                       </th>
@@ -193,7 +193,7 @@ export default function App() {
               <button
                 onClick={() => fetchShipments(page - 1)}
                 disabled={loading || page <= 1}
-                className="px-5 py-2 bg-raised hover:bg-raised-hover disabled:opacity-50 disabled:cursor-not-allowed text-fg-2 rounded-full text-sm font-semibold transition-colors border border-line"
+                className="px-5 py-2 bg-raised hover:bg-raised-hover disabled:opacity-50 disabled:cursor-not-allowed text-fg-2 rounded-lg text-sm font-medium transition-colors border border-line"
               >
                 Previous
               </button>
@@ -203,7 +203,7 @@ export default function App() {
               <button
                 onClick={() => fetchShipments(page + 1)}
                 disabled={loading || page >= totalPages}
-                className="px-5 py-2 bg-raised hover:bg-raised-hover disabled:opacity-50 disabled:cursor-not-allowed text-fg-2 rounded-full text-sm font-semibold transition-colors border border-line"
+                className="px-5 py-2 bg-raised hover:bg-raised-hover disabled:opacity-50 disabled:cursor-not-allowed text-fg-2 rounded-lg text-sm font-medium transition-colors border border-line"
               >
                 Next
               </button>
@@ -214,7 +214,7 @@ export default function App() {
         {/* Delete Confirmation Modal */}
         {deleteConfirmation && (
           <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-            <div className="bg-raised border border-line rounded-lg max-w-md w-full p-6">
+            <div className="bg-raised border border-line rounded-xl max-w-md w-full p-6">
               <h2 className="text-xl font-semibold text-fg mb-4">
                 Delete shipment?
               </h2>
@@ -243,14 +243,14 @@ export default function App() {
                 <button
                   onClick={() => setDeleteConfirmation(null)}
                   disabled={isDeleting}
-                  className="flex-1 px-4 py-2 bg-raised hover:bg-raised-hover disabled:bg-raised disabled:opacity-50 text-fg border border-line rounded-md font-medium transition-colors"
+                  className="flex-1 px-4 py-2 bg-raised hover:bg-raised-hover disabled:bg-raised disabled:opacity-50 text-fg border border-line rounded-lg font-medium transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={handleDeleteConfirm}
                   disabled={isDeleting}
-                  className="flex-1 px-4 py-2 bg-negative hover:bg-negative/90 disabled:bg-negative disabled:opacity-50 text-page rounded-md font-medium transition-colors"
+                  className="flex-1 px-4 py-2 bg-negative hover:bg-negative/90 disabled:bg-negative disabled:opacity-50 text-page rounded-lg font-medium transition-colors"
                 >
                   {isDeleting ? "Deleting..." : "Delete"}
                 </button>

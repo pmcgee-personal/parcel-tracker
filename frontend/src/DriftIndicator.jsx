@@ -11,6 +11,7 @@ import { getEstimateDrift, getDeliveredDrift } from "./utils/shipmentHelpers";
 // Owns its own open/closed state so callers just describe what to show.
 const DriftBadge = ({
   formattedDate,
+  originalDate,
   iconColor,
   titleColor,
   driftText,
@@ -22,20 +23,27 @@ const DriftBadge = ({
   const [showTooltip, setShowTooltip] = useState(false);
 
   return (
-    <div className="relative flex items-center gap-2">
-      <span className="text-fg font-medium tabular-nums">{formattedDate}</span>
-      <button
-        onClick={() => setShowTooltip((v) => !v)}
-        onMouseEnter={() => setShowTooltip(true)}
-        onMouseLeave={() => setShowTooltip(false)}
-        className={`${iconColor} transition-colors cursor-pointer hover:opacity-80 p-1 rounded`}
-        aria-label={ariaLabel}
-        aria-expanded={showTooltip}
-      >
-        {IconSVG}
-      </button>
+    <div className="relative">
+      <div className="flex items-center gap-2">
+        <span className="text-fg font-medium tabular-nums">
+          {formattedDate}
+        </span>
+        <button
+          onClick={() => setShowTooltip((v) => !v)}
+          onMouseEnter={() => setShowTooltip(true)}
+          onMouseLeave={() => setShowTooltip(false)}
+          className={`${iconColor} transition-colors cursor-pointer hover:opacity-80 p-1 rounded`}
+          aria-label={ariaLabel}
+          aria-expanded={showTooltip}
+        >
+          {IconSVG}
+        </button>
+      </div>
+      {originalDate && (
+        <div className="text-xs text-fg-3 tabular-nums">was {originalDate}</div>
+      )}
       {showTooltip && (
-        <div className="absolute top-6 left-1/2 -translate-x-1/2 flex flex-col w-56 p-3 bg-deep text-xs text-fg-2 rounded-lg border border-line z-50 whitespace-normal break-words">
+        <div className="absolute top-full mt-1 left-1/2 -translate-x-1/2 flex flex-col w-56 p-3 bg-deep text-xs text-fg-2 rounded-lg border border-line z-50 whitespace-normal break-words">
           <button
             onClick={() => setShowTooltip(false)}
             className="absolute top-1 right-1 text-fg-3 hover:text-fg text-lg leading-none"
@@ -64,6 +72,7 @@ const DriftBadge = ({
 
 DriftBadge.propTypes = {
   formattedDate: PropTypes.string.isRequired,
+  originalDate: PropTypes.string,
   iconColor: PropTypes.string.isRequired,
   titleColor: PropTypes.string.isRequired,
   driftText: PropTypes.string.isRequired,
@@ -155,6 +164,11 @@ export const EstimatedDeliveryWithHistory = ({ shipment }) => {
   return (
     <DriftBadge
       formattedDate={formattedCurrentDate}
+      originalDate={
+        formattedOriginalDate !== formattedCurrentDate
+          ? formattedOriginalDate
+          : undefined
+      }
       iconColor={iconColor}
       titleColor={titleColor}
       driftText={driftText}
@@ -186,6 +200,11 @@ export const DeliveredOnWithDrift = ({ shipment }) => {
   return (
     <DriftBadge
       formattedDate={formattedActualDate}
+      originalDate={
+        formattedOriginalDate !== formattedActualDate
+          ? formattedOriginalDate
+          : undefined
+      }
       iconColor={iconColor}
       titleColor={titleColor}
       driftText={driftText}

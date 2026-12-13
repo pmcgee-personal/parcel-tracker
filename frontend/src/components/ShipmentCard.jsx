@@ -47,7 +47,7 @@ export default function ShipmentCard({
         <td className="px-4 py-4 whitespace-nowrap text-center text-sm font-medium">
           <button
             onClick={() => onToggleExpand(shipment.trackingNumber)}
-            className="text-fg-3 hover:text-fg transition-colors focus:outline-none"
+            className="text-fg-3 hover:text-fg transition-colors rounded"
             aria-expanded={isExpanded}
             aria-label={
               isExpanded
@@ -60,7 +60,7 @@ export default function ShipmentCard({
         </td>
 
         {/* Tracking Info */}
-        <td className="px-3 sm:px-6 py-4 whitespace-nowrap">
+        <td className="px-3 sm:px-4 py-4 whitespace-nowrap">
           <div>
             <div className="font-mono tabular-nums text-xs sm:text-sm font-medium text-fg break-all sm:break-normal">
               {trackingUrl ? (
@@ -87,7 +87,7 @@ export default function ShipmentCard({
         </td>
 
         {/* Direction */}
-        <td className="hidden sm:table-cell px-6 py-4 whitespace-nowrap">
+        <td className="hidden sm:table-cell px-4 py-4 whitespace-nowrap">
           <span
             className="inline-flex items-center gap-x-2 py-1 text-xs font-medium text-fg-2"
             aria-label={`Shipment direction: ${shipment.direction}`}
@@ -102,7 +102,7 @@ export default function ShipmentCard({
         </td>
 
         {/* Status */}
-        <td className="px-3 sm:px-6 py-4 whitespace-nowrap">
+        <td className="px-3 sm:px-4 py-4 whitespace-nowrap">
           <span
             className="inline-flex items-center gap-2 py-1 text-xs font-medium text-fg"
             aria-label={`Status: ${shipment.statusDescription}`}
@@ -116,17 +116,17 @@ export default function ShipmentCard({
         </td>
 
         {/* Est Delivery (Mobile + Desktop, With Drift Component) */}
-        <td className="px-3 sm:px-6 py-4 whitespace-nowrap text-sm tabular-nums text-fg-2">
+        <td className="px-3 sm:px-4 py-4 whitespace-nowrap text-sm tabular-nums text-fg-2">
           <EstimatedDeliveryWithHistory shipment={shipment} />
         </td>
 
         {/* Label Gen. */}
-        <td className="hidden lg:table-cell px-6 py-4 whitespace-nowrap text-sm tabular-nums text-fg-2">
+        <td className="hidden xl:table-cell px-4 py-4 whitespace-nowrap text-sm tabular-nums text-fg-2">
           {getLabelGeneratedDate(shipment) || "—"}
         </td>
 
         {/* Shipped On */}
-        <td className="hidden md:table-cell px-6 py-4 whitespace-nowrap text-sm tabular-nums text-fg-2">
+        <td className="hidden md:table-cell px-4 py-4 whitespace-nowrap text-sm tabular-nums text-fg-2">
           {shipment.shipDate
             ? new Date(shipment.shipDate).toLocaleDateString(undefined, {
                 month: "short",
@@ -136,24 +136,24 @@ export default function ShipmentCard({
         </td>
 
         {/* Delivered On (With Drift Component) */}
-        <td className="hidden md:table-cell px-6 py-4 whitespace-nowrap text-sm tabular-nums text-fg-2">
+        <td className="hidden md:table-cell px-4 py-4 whitespace-nowrap text-sm tabular-nums text-fg-2">
           <DeliveredOnWithDrift shipment={shipment} />
         </td>
 
         {/* Last Activity */}
-        <td className="hidden lg:table-cell px-6 py-4 whitespace-nowrap text-sm text-fg-3">
+        <td className="hidden xl:table-cell px-4 py-4 whitespace-nowrap text-sm text-fg-3">
           {shipment.lastEventTimestamp
             ? timeSince(shipment.lastEventTimestamp)
             : "No events recorded"}
         </td>
 
         {/* Delete Button */}
-        <td className="px-3 sm:px-6 py-4 whitespace-nowrap text-center">
+        <td className="px-3 sm:px-4 py-4 whitespace-nowrap text-center">
           {/* canDelete comes from the API. If it is missing, hide Delete. */}
           {shipment.canDelete === true ? (
             <button
               onClick={() => onDelete(shipment)}
-              className="text-negative hover:text-negative/80 transition-colors focus:outline-none text-sm font-medium"
+              className="text-negative hover:text-negative/80 transition-colors rounded text-sm font-medium"
               aria-label={`Delete shipment ${shipment.trackingNumber}`}
             >
               Delete
@@ -167,8 +167,12 @@ export default function ShipmentCard({
       {/* Expanded History Row */}
       {isExpanded && (
         <tr className="bg-deep/60 border-t border-b border-line">
-          <td colSpan={10} className="px-8 py-5">
-            <EventTimeline events={shipment.events || []} />
+          <td colSpan={10} className="px-4 py-5">
+            {/* Stays at the left edge and no wider than the visible card, so the
+                timeline is fully on screen even when the table scrolls sideways. */}
+            <div className="sticky left-0 w-[min(calc(100vw-6rem),76rem)]">
+              <EventTimeline events={shipment.events || []} />
+            </div>
           </td>
         </tr>
       )}

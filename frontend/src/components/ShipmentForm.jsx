@@ -182,7 +182,7 @@ export default function ShipmentForm({
 
       {actionMessage.text && (
         <div
-          className={`mt-4 text-sm px-4 py-2 rounded-md ${
+          className={`mt-4 text-sm px-4 py-2 rounded-lg ${
             actionMessage.type === "error"
               ? "bg-raised text-negative border border-line"
               : "bg-raised text-positive border border-line"
