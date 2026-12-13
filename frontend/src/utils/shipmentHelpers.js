@@ -1,16 +1,18 @@
-export const getStatusStyle = (code) => {
+// Colour of the small status dot. Colour carries meaning only: the accent marks
+// what needs attention today, green and red are the outcomes, the rest is neutral.
+export const getStatusDot = (code) => {
   switch (code) {
     case "IT": // In Transit
     case "AC": // Accepted
-      return "bg-cyan-900/40 text-cyan-400 border border-cyan-800/60";
+      return "bg-fg-2";
     case "OFD": // Out for Delivery
-      return "bg-amber-900/40 text-amber-400 border border-amber-800/60";
+      return "bg-accent";
     case "DE": // Delivered
-      return "bg-emerald-900/40 text-emerald-400 border border-emerald-800/60";
+      return "bg-positive";
     case "EX": // Exception
-      return "bg-rose-900/40 text-rose-400 border border-rose-800/60";
+      return "bg-negative";
     default: // Unknown, Not Yet in System, etc.
-      return "bg-slate-800 text-slate-300 border border-slate-700";
+      return "bg-fg-3";
   }
 };
 
@@ -42,10 +44,10 @@ export const getEstimateTrail = (history, currentDate) => {
 
 // Classify drift of an in-flight estimate against the ORIGINAL estimate.
 // Returns null when there is no estimate. tone is one of:
-//   "delayed" (red)   - later than the original, or past the original date
-//   "early"   (green) - current estimate is earlier than the original
-//   "changed" (amber) - rescheduled, but net no change
-//   "passed"  (amber) - current estimate has passed with no delivery scan,
+//   "delayed" (negative)   - later than the original, or past the original date
+//   "early"   (positive) - current estimate is earlier than the original
+//   "changed" (accent) - rescheduled, but net no change
+//   "passed"  (accent) - current estimate has passed with no delivery scan,
 //                       but we are still inside the original promised date
 //   "none"            - never rescheduled, not overdue
 export const getEstimateDrift = (shipment, now = new Date()) => {

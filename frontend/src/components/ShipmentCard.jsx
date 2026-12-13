@@ -30,7 +30,7 @@ export default function ShipmentCard({
   isExpanded,
   onToggleExpand,
   onDelete,
-  getStatusStyle,
+  getStatusDot,
   getLabelGeneratedDate,
 }) {
   const trackingUrl = getSafeTrackingUrl(shipment.trackingUrl);
@@ -38,15 +38,15 @@ export default function ShipmentCard({
   return (
     <React.Fragment>
       <tr
-        className={`hover:bg-slate-700/30 transition-colors ${
-          isExpanded ? "bg-slate-800/30" : ""
+        className={`hover:bg-raised/40 transition-colors ${
+          isExpanded ? "bg-raised/60" : ""
         }`}
       >
         {/* Expand Toggle */}
         <td className="px-4 py-4 whitespace-nowrap text-center text-sm font-medium">
           <button
             onClick={() => onToggleExpand(shipment.trackingNumber)}
-            className="text-slate-400 hover:text-cyan-400 transition-colors focus:outline-none"
+            className="text-fg-3 hover:text-fg transition-colors focus:outline-none"
             aria-expanded={isExpanded}
             aria-label={
               isExpanded
@@ -61,13 +61,13 @@ export default function ShipmentCard({
         {/* Tracking Info */}
         <td className="px-3 sm:px-6 py-4 whitespace-nowrap">
           <div>
-            <div className="text-xs sm:text-sm font-semibold text-white tracking-wide break-all sm:break-normal">
+            <div className="text-xs sm:text-sm font-semibold text-fg tracking-wide break-all sm:break-normal">
               {trackingUrl ? (
                 <a
                   href={trackingUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-white hover:text-cyan-400 underline decoration-slate-600 hover:decoration-cyan-400 underline-offset-2 transition-colors"
+                  className="text-fg hover:text-accent underline decoration-fg/25 hover:decoration-accent underline-offset-2 transition-colors"
                   aria-label={`Track ${shipment.trackingNumber} on the carrier site (opens in a new tab)`}
                 >
                   {shipment.trackingNumber}
@@ -76,10 +76,10 @@ export default function ShipmentCard({
                 shipment.trackingNumber
               )}
             </div>
-            <div className="text-xs text-slate-500 uppercase mt-0.5 font-medium tracking-wider">
+            <div className="text-xs text-fg-3 uppercase mt-0.5 font-medium tracking-wider">
               {shipment.carrier}{" "}
               {shipment.serviceLevel && (
-                <span className="text-slate-400 normal-case italic text-[10px] sm:text-xs">
+                <span className="text-fg-3 normal-case italic text-[10px] sm:text-xs">
                   — {shipment.serviceLevel}
                 </span>
               )}
@@ -90,14 +90,14 @@ export default function ShipmentCard({
         {/* Direction */}
         <td className="hidden sm:table-cell px-6 py-4 whitespace-nowrap">
           <span
-            className={`inline-flex items-center gap-x-2 px-3 py-1 rounded-full text-xs font-medium border ${
-              shipment.direction === "Inbound"
-                ? "bg-blue-900/30 text-blue-400 border-blue-800/50"
-                : "bg-purple-900/30 text-purple-400 border-purple-800/50"
-            }`}
+            className="inline-flex items-center gap-x-2 py-1 text-xs font-medium text-fg-2"
             aria-label={`Shipment direction: ${shipment.direction}`}
           >
-            {shipment.direction === "Inbound" ? <HomeIcon /> : <TruckIcon />}
+            {shipment.direction === "Inbound" ? (
+              <HomeIcon className="h-4 w-4 text-fg-3" />
+            ) : (
+              <TruckIcon className="h-4 w-4 text-fg-3" />
+            )}
             {shipment.direction}
           </span>
         </td>
@@ -105,27 +105,29 @@ export default function ShipmentCard({
         {/* Status */}
         <td className="px-3 sm:px-6 py-4 whitespace-nowrap">
           <span
-            className={`inline-flex items-center px-2 sm:px-3 py-1 rounded-md text-[10px] sm:text-xs font-bold uppercase tracking-wide ${getStatusStyle(
-              shipment.statusCode,
-            )}`}
+            className="inline-flex items-center gap-2 py-1 text-[10px] sm:text-xs font-bold uppercase tracking-wide text-fg"
             aria-label={`Status: ${shipment.statusDescription}`}
           >
+            <span
+              aria-hidden="true"
+              className={`h-2 w-2 rounded-full ${getStatusDot(shipment.statusCode)}`}
+            />
             {shipment.statusDescription}
           </span>
         </td>
 
         {/* Est Delivery (Mobile + Desktop, With Drift Component) */}
-        <td className="px-3 sm:px-6 py-4 whitespace-nowrap text-sm text-slate-300">
+        <td className="px-3 sm:px-6 py-4 whitespace-nowrap text-sm text-fg-2">
           <EstimatedDeliveryWithHistory shipment={shipment} />
         </td>
 
         {/* Label Gen. */}
-        <td className="hidden lg:table-cell px-6 py-4 whitespace-nowrap text-sm text-slate-300">
+        <td className="hidden lg:table-cell px-6 py-4 whitespace-nowrap text-sm text-fg-2">
           {getLabelGeneratedDate(shipment) || "—"}
         </td>
 
         {/* Shipped On */}
-        <td className="hidden md:table-cell px-6 py-4 whitespace-nowrap text-sm text-slate-300">
+        <td className="hidden md:table-cell px-6 py-4 whitespace-nowrap text-sm text-fg-2">
           {shipment.shipDate
             ? new Date(shipment.shipDate).toLocaleDateString(undefined, {
                 month: "short",
@@ -135,12 +137,12 @@ export default function ShipmentCard({
         </td>
 
         {/* Delivered On (With Drift Component) */}
-        <td className="hidden md:table-cell px-6 py-4 whitespace-nowrap text-sm text-slate-300">
+        <td className="hidden md:table-cell px-6 py-4 whitespace-nowrap text-sm text-fg-2">
           <DeliveredOnWithDrift shipment={shipment} />
         </td>
 
         {/* Last Activity */}
-        <td className="hidden lg:table-cell px-6 py-4 whitespace-nowrap text-sm text-slate-400">
+        <td className="hidden lg:table-cell px-6 py-4 whitespace-nowrap text-sm text-fg-3">
           {shipment.lastEventTimestamp
             ? timeSince(shipment.lastEventTimestamp)
             : "No events recorded"}
@@ -152,20 +154,20 @@ export default function ShipmentCard({
           {shipment.canDelete === true ? (
             <button
               onClick={() => onDelete(shipment)}
-              className="text-red-400 hover:text-red-300 transition-colors focus:outline-none text-sm font-medium"
+              className="text-negative hover:text-negative/80 transition-colors focus:outline-none text-sm font-medium"
               aria-label={`Delete shipment ${shipment.trackingNumber}`}
             >
               Delete
             </button>
           ) : (
-            <span className="text-slate-600 text-sm">—</span>
+            <span className="text-fg-3/60 text-sm">—</span>
           )}
         </td>
       </tr>
 
       {/* Expanded History Row */}
       {isExpanded && (
-        <tr className="bg-slate-900/60 border-t border-b border-slate-800/80">
+        <tr className="bg-deep/60 border-t border-b border-line">
           <td colSpan={10} className="px-8 py-5">
             <EventTimeline events={shipment.events || []} />
           </td>
@@ -208,6 +210,6 @@ ShipmentCard.propTypes = {
   isExpanded: PropTypes.bool.isRequired,
   onToggleExpand: PropTypes.func.isRequired,
   onDelete: PropTypes.func.isRequired,
-  getStatusStyle: PropTypes.func.isRequired,
+  getStatusDot: PropTypes.func.isRequired,
   getLabelGeneratedDate: PropTypes.func.isRequired,
 };
