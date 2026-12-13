@@ -81,7 +81,7 @@ describe("new-shipment form", () => {
     expect(field.source()).toHaveValue("");
     expect(field.direction()).toHaveValue("Inbound");
     expect(field.submit()).toBeDisabled();
-    expect(field.submit()).toHaveTextContent("Add Shipment");
+    expect(field.submit()).toHaveTextContent("Add shipment");
   });
 
   it("offers exactly the expected carriers and directions", async () => {
@@ -91,7 +91,7 @@ describe("new-shipment form", () => {
       o.textContent,
     ]);
     expect(carriers).toEqual([
-      ["", "Select Carrier"],
+      ["", "Select carrier"],
       ["fedex", "FedEx"],
       ["ups", "UPS"],
       ["stamps_com", "USPS"],
@@ -161,7 +161,7 @@ describe("new-shipment form", () => {
     // initial load + reload of page 1 after the add
     await waitFor(() => expect(getCalls()).toHaveLength(2));
     expect(getCalls()[1][0]).toBe(getCalls()[0][0]);
-    expect(field.submit()).toHaveTextContent("Add Shipment");
+    expect(field.submit()).toHaveTextContent("Add shipment");
   });
 
   it('shows "Adding..." and disables the button while the post is in flight', async () => {
@@ -183,7 +183,7 @@ describe("new-shipment form", () => {
     release();
     await screen.findByText("Successfully added ABC123");
     await waitFor(() =>
-      expect(field.submit()).toHaveTextContent("Add Shipment"),
+      expect(field.submit()).toHaveTextContent("Add shipment"),
     );
   });
 

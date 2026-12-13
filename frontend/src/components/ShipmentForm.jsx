@@ -103,7 +103,7 @@ export default function ShipmentForm({
   };
 
   return (
-    <div className="bg-slate-800/40 p-5 rounded-xl border border-slate-700 mb-8 shadow-lg backdrop-blur-sm">
+    <div className="bg-card p-5 rounded-xl border border-line mb-8">
       <div className="flex flex-col lg:flex-row gap-4 items-start lg:items-end">
         <form
           onSubmit={handleSubmit}
@@ -111,13 +111,13 @@ export default function ShipmentForm({
         >
           <input
             type="text"
-            placeholder="Tracking Number"
+            placeholder="Tracking number"
             value={tracking}
             onChange={(e) => setTracking(e.target.value)}
             required
             aria-label="Tracking number (required)"
             aria-required="true"
-            className="bg-slate-900 border border-slate-600 rounded-lg px-4 py-2 text-sm text-white focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500"
+            className="bg-raised border border-line rounded-lg px-4 py-2 text-sm text-fg placeholder:text-fg-3 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent"
           />
           <select
             value={carrier}
@@ -125,10 +125,10 @@ export default function ShipmentForm({
             required
             aria-label="Carrier selection (required)"
             aria-required="true"
-            className="bg-slate-900 border border-slate-600 rounded-lg px-4 py-2 text-sm text-white focus:outline-none focus:border-cyan-500"
+            className="bg-raised border border-line rounded-lg px-4 py-2 text-sm text-fg placeholder:text-fg-3 focus:outline-none focus:border-accent"
           >
             <option value="" disabled>
-              Select Carrier
+              Select carrier
             </option>
             <option value="fedex">FedEx</option>
             <option value="ups">UPS</option>
@@ -136,11 +136,11 @@ export default function ShipmentForm({
           </select>
           <input
             type="text"
-            placeholder="Service Level"
+            placeholder="Service level"
             value={serviceLevel}
             onChange={(e) => setServiceLevel(e.target.value)}
             aria-label="Service level (optional)"
-            className="bg-slate-900 border border-slate-600 rounded-lg px-4 py-2 text-sm text-white focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500"
+            className="bg-raised border border-line rounded-lg px-4 py-2 text-sm text-fg placeholder:text-fg-3 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent"
           />
           <input
             type="text"
@@ -148,13 +148,13 @@ export default function ShipmentForm({
             value={source}
             onChange={(e) => setSource(e.target.value)}
             aria-label="Source (optional)"
-            className="bg-slate-900 border border-slate-600 rounded-lg px-4 py-2 text-sm text-white focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500"
+            className="bg-raised border border-line rounded-lg px-4 py-2 text-sm text-fg placeholder:text-fg-3 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent"
           />
           <select
             value={direction}
             onChange={(e) => setDirection(e.target.value)}
             aria-label="Shipment direction"
-            className="bg-slate-900 border border-slate-600 rounded-lg px-4 py-2 text-sm text-white focus:outline-none focus:border-cyan-500"
+            className="bg-raised border border-line rounded-lg px-4 py-2 text-sm text-fg placeholder:text-fg-3 focus:outline-none focus:border-accent"
           >
             <option value="Inbound">Inbound</option>
             <option value="Outbound">Outbound</option>
@@ -163,29 +163,29 @@ export default function ShipmentForm({
             type="submit"
             disabled={isSubmitting || !isFormValid}
             aria-label="Add tracking number"
-            className="sm:col-span-2 lg:col-auto bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 disabled:cursor-not-allowed text-white px-5 py-2 rounded-lg text-sm font-semibold transition-colors shadow-md whitespace-nowrap"
+            className="sm:col-span-2 lg:col-auto bg-accent hover:bg-accent-hover disabled:bg-raised disabled:text-fg-3 disabled:cursor-not-allowed text-page px-5 py-2 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap"
           >
-            {isSubmitting ? "Adding..." : "Add Shipment"}
+            {isSubmitting ? "Adding..." : "Add shipment"}
           </button>
         </form>
 
         <button
           onClick={() => onRefresh()}
           disabled={loading}
-          className="w-full lg:w-auto flex items-center justify-center gap-2 bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-slate-200 px-4 py-2 rounded-lg text-sm font-semibold transition-colors border border-slate-600"
+          className="w-full lg:w-auto flex items-center justify-center gap-2 bg-raised hover:bg-raised-hover disabled:opacity-50 text-fg px-4 py-2 rounded-lg text-sm font-semibold transition-colors border border-line"
           aria-label="Refresh shipment list"
         >
           <RefreshIcon animated={loading} />
-          Refresh Table
+          Refresh table
         </button>
       </div>
 
       {actionMessage.text && (
         <div
-          className={`mt-4 text-sm px-4 py-2 rounded-md ${
+          className={`mt-4 text-sm px-4 py-2 rounded-lg ${
             actionMessage.type === "error"
-              ? "bg-rose-900/30 text-rose-400 border border-rose-800"
-              : "bg-emerald-900/30 text-emerald-400 border border-emerald-800"
+              ? "bg-raised text-negative border border-line"
+              : "bg-raised text-positive border border-line"
           }`}
         >
           {actionMessage.text}

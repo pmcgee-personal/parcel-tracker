@@ -1,7 +1,11 @@
 import { useState } from "react";
 import ShipmentForm from "./components/ShipmentForm";
 import ShipmentCard from "./components/ShipmentCard";
-import { getStatusStyle, getLabelGeneratedDate } from "./utils/shipmentHelpers";
+import {
+  getStatusDot,
+  getLabelGeneratedDate,
+  getCarrierName,
+} from "./utils/shipmentHelpers";
 import useShipments from "./hooks/useShipments";
 
 export default function App() {
@@ -55,14 +59,14 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-200 py-12 px-4 sm:px-6 lg:px-8 font-sans">
+    <div className="min-h-screen bg-page text-fg py-12 px-4 sm:px-6 lg:px-8 font-sans">
       <div className="max-w-7xl mx-auto">
         <header className="mb-10 text-center">
-          <h1 className="text-4xl font-extrabold tracking-tight text-white sm:text-5xl">
-            Where Is <span className="text-cyan-400">My Order?</span>
+          <h1 className="text-4xl font-semibold tracking-tight text-fg sm:text-5xl">
+            Where Is My Order?
           </h1>
-          <p className="mt-3 text-lg text-slate-400">
-            Real-time inbound and outbound shipments
+          <p className="mt-3 text-lg text-fg-2">
+            Inbound and outbound parcels, and how each delivery date has moved
           </p>
         </header>
 
@@ -78,22 +82,20 @@ export default function App() {
         {/* Load/Error/Empty States */}
         {loading && shipments.length === 0 && (
           <div className="flex justify-center items-center py-20">
-            <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-cyan-500"></div>
+            <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-accent"></div>
           </div>
         )}
 
         {error && (
-          <div className="bg-rose-900/20 border-l-4 border-rose-500 p-4 rounded-md mb-8">
-            <p className="text-sm text-rose-400">{error}</p>
+          <div className="bg-card border border-line p-4 rounded-xl mb-8">
+            <p className="text-sm text-negative">{error}</p>
           </div>
         )}
 
         {!loading && !error && shipments.length === 0 && (
-          <div className="text-center py-20 bg-slate-800/50 rounded-xl shadow-lg border border-slate-700/50">
-            <p className="text-lg text-slate-300">
-              No tracked shipments found.
-            </p>
-            <p className="text-sm text-slate-500 mt-1">
+          <div className="text-center py-20 bg-card rounded-xl border border-line">
+            <p className="text-lg text-fg-2">No tracked shipments found.</p>
+            <p className="text-sm text-fg-3 mt-1">
               Use the form above to register your first package.
             </p>
           </div>
@@ -102,10 +104,10 @@ export default function App() {
         {/* Main Table */}
         {!error && shipments.length > 0 && !loading && (
           <>
-            <div className="bg-slate-800/40 rounded-xl shadow-2xl border border-slate-700 overflow-hidden backdrop-blur-sm relative">
+            <div className="bg-card rounded-xl border border-line overflow-hidden relative">
               <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
-                <table className="min-w-full divide-y divide-slate-700/50 text-sm sm:text-base">
-                  <thead className="bg-slate-900/50">
+                <table className="min-w-full divide-y divide-line text-sm sm:text-base">
+                  <thead className="bg-deep/50">
                     <tr>
                       <th
                         scope="col"
@@ -113,61 +115,61 @@ export default function App() {
                       ></th>
                       <th
                         scope="col"
-                        className="px-6 py-4 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider"
+                        className="px-4 py-4 text-left text-xs font-medium text-fg-3"
                       >
-                        Carrier & Tracking
+                        Carrier & tracking
                       </th>
                       <th
                         scope="col"
-                        className="hidden sm:table-cell px-6 py-4 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider"
+                        className="hidden sm:table-cell px-4 py-4 text-left text-xs font-medium text-fg-3"
                       >
                         Direction
                       </th>
                       <th
                         scope="col"
-                        className="px-6 py-4 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider"
+                        className="px-4 py-4 text-left text-xs font-medium text-fg-3"
                       >
                         Status
                       </th>
                       <th
                         scope="col"
-                        className="px-3 sm:px-6 py-4 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider"
+                        className="px-3 sm:px-4 py-4 text-left text-xs font-medium text-fg-3"
                       >
-                        Est. Delivery
+                        Estimated delivery
                       </th>
                       <th
                         scope="col"
-                        className="hidden lg:table-cell px-6 py-4 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider"
+                        className="hidden xl:table-cell px-4 py-4 text-left text-xs font-medium text-fg-3"
                       >
-                        Label Gen.
+                        Label created
                       </th>
                       <th
                         scope="col"
-                        className="hidden md:table-cell px-6 py-4 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider"
+                        className="hidden md:table-cell px-4 py-4 text-left text-xs font-medium text-fg-3"
                       >
-                        Shipped On
+                        Shipped
                       </th>
                       <th
                         scope="col"
-                        className="hidden md:table-cell px-6 py-4 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider"
+                        className="hidden md:table-cell px-4 py-4 text-left text-xs font-medium text-fg-3"
                       >
-                        Delivered On
+                        Delivered
                       </th>
                       <th
                         scope="col"
-                        className="hidden lg:table-cell px-6 py-4 text-left text-xs font-semibold text-slate-400 uppercase tracking-wider"
+                        className="hidden xl:table-cell px-4 py-4 text-left text-xs font-medium text-fg-3"
                       >
-                        Last Activity
+                        Last activity
                       </th>
                       <th
                         scope="col"
-                        className="px-3 sm:px-6 py-4 text-center text-xs font-semibold text-slate-400 uppercase tracking-wider"
+                        className="px-3 sm:px-4 py-4 text-center text-xs font-medium text-fg-3"
                       >
                         Actions
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-700/50 bg-transparent">
+                  <tbody className="divide-y divide-line bg-transparent">
                     {shipments.map((shipment) => (
                       <ShipmentCard
                         key={shipment.trackingNumber}
@@ -177,7 +179,7 @@ export default function App() {
                         )}
                         onToggleExpand={toggleRow}
                         onDelete={handleDeleteRequest}
-                        getStatusStyle={getStatusStyle}
+                        getStatusDot={getStatusDot}
                         getLabelGeneratedDate={getLabelGeneratedDate}
                       />
                     ))}
@@ -191,17 +193,17 @@ export default function App() {
               <button
                 onClick={() => fetchShipments(page - 1)}
                 disabled={loading || page <= 1}
-                className="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed text-slate-300 rounded-full text-sm font-semibold transition-all border border-slate-700 shadow-md"
+                className="px-5 py-2 bg-raised hover:bg-raised-hover disabled:opacity-50 disabled:cursor-not-allowed text-fg-2 rounded-lg text-sm font-medium transition-colors border border-line"
               >
                 Previous
               </button>
-              <span className="text-sm text-slate-400 tabular-nums">
+              <span className="text-sm text-fg-2 tabular-nums">
                 Page {page} of {totalPages}
               </span>
               <button
                 onClick={() => fetchShipments(page + 1)}
                 disabled={loading || page >= totalPages}
-                className="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed text-slate-300 rounded-full text-sm font-semibold transition-all border border-slate-700 shadow-md"
+                className="px-5 py-2 bg-raised hover:bg-raised-hover disabled:opacity-50 disabled:cursor-not-allowed text-fg-2 rounded-lg text-sm font-medium transition-colors border border-line"
               >
                 Next
               </button>
@@ -211,29 +213,29 @@ export default function App() {
 
         {/* Delete Confirmation Modal */}
         {deleteConfirmation && (
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-            <div className="bg-slate-800 border border-slate-700 rounded-lg shadow-2xl max-w-md w-full p-6">
-              <h2 className="text-xl font-bold text-white mb-4">
-                Delete Shipment?
+          <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+            <div className="bg-raised border border-line rounded-xl max-w-md w-full p-6">
+              <h2 className="text-xl font-semibold text-fg mb-4">
+                Delete shipment?
               </h2>
-              <p className="text-slate-300 mb-6">
+              <p className="text-fg-2 mb-6">
                 Are you sure you want to delete shipment{" "}
-                <span className="font-semibold text-cyan-400">
+                <span className="font-mono tabular-nums text-fg">
                   {deleteConfirmation.trackingNumber}
                 </span>
                 ? This action cannot be undone.
               </p>
-              <div className="space-y-2 mb-6 text-sm text-slate-400">
+              <div className="space-y-2 mb-6 text-sm text-fg-2">
                 <p>
-                  <span className="font-medium text-slate-300">Carrier:</span>{" "}
-                  {deleteConfirmation.carrier}
+                  <span className="font-medium text-fg-3">Carrier:</span>{" "}
+                  {getCarrierName(deleteConfirmation.carrier)}
                 </p>
                 <p>
-                  <span className="font-medium text-slate-300">Direction:</span>{" "}
+                  <span className="font-medium text-fg-3">Direction:</span>{" "}
                   {deleteConfirmation.direction}
                 </p>
                 <p>
-                  <span className="font-medium text-slate-300">Status:</span>{" "}
+                  <span className="font-medium text-fg-3">Status:</span>{" "}
                   {deleteConfirmation.statusDescription}
                 </p>
               </div>
@@ -241,14 +243,14 @@ export default function App() {
                 <button
                   onClick={() => setDeleteConfirmation(null)}
                   disabled={isDeleting}
-                  className="flex-1 px-4 py-2 bg-slate-700 hover:bg-slate-600 disabled:bg-slate-700 disabled:opacity-50 text-white rounded-md font-medium transition-colors"
+                  className="flex-1 px-4 py-2 bg-raised hover:bg-raised-hover disabled:bg-raised disabled:opacity-50 text-fg border border-line rounded-lg font-medium transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={handleDeleteConfirm}
                   disabled={isDeleting}
-                  className="flex-1 px-4 py-2 bg-red-600 hover:bg-red-700 disabled:bg-red-600 disabled:opacity-50 text-white rounded-md font-medium transition-colors"
+                  className="flex-1 px-4 py-2 bg-negative hover:bg-negative/90 disabled:bg-negative disabled:opacity-50 text-page rounded-lg font-medium transition-colors"
                 >
                   {isDeleting ? "Deleting..." : "Delete"}
                 </button>
