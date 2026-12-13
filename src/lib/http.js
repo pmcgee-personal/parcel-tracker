@@ -3,9 +3,13 @@
 // CORS headers (Allow-Methods/-Headers) differ, so each handler spreads the
 // common set and adds its own.
 
+// The only browser origin allowed to call the API. It must match AllowOrigin
+// under Globals > Api > Cors in template.yaml (test/cors-origin.test.js checks).
+const ALLOWED_ORIGIN = "https://wismo.mcgeestudios.com";
+
 const COMMON_RESPONSE_HEADERS = Object.freeze({
   "Content-Type": "application/json",
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
   "X-Robots-Tag": "noindex, nofollow",
 });
 
@@ -24,6 +28,7 @@ function makeJsonResponse(headers) {
 }
 
 module.exports = {
+  ALLOWED_ORIGIN,
   COMMON_RESPONSE_HEADERS,
   generateRequestId,
   makeJsonResponse,
