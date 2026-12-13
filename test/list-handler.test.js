@@ -143,3 +143,64 @@ test("List handler - page beyond available data returns an empty slice", async (
   assert.equal(body.pagination.totalPages, 1);
   assert.equal(queryEventsForTrackingCalls.length, 0);
 });
+
+test("List handler - returns every stored field unchanged, whatever the status, and attaches events", async () => {
+  const stored = (
+    trackingNumber,
+    statusCode,
+    statusDescription,
+    lastEventTimestamp,
+  ) => ({
+    trackingNumber,
+    carrier: "ups",
+    source: "manual",
+    direction: "Outbound",
+    statusCode,
+    statusDescription,
+    trackingUrl: `https://example.test/track/${trackingNumber}`,
+    estimatedDeliveryDate: "2026-01-10T00:00:00Z",
+    estimatedDeliveryHistory: [{ date: "2026-01-09T00:00:00Z" }],
+    actualDeliveryDate:
+      statusCode === "DE" ? "2026-01-09T12:00:00Z" : undefined,
+    shipDate: "2026-01-02T00:00:00Z",
+    lastEventTimestamp,
+    serviceLevel: "Ground",
+  });
+
+  // One shipment per status the app knows about, newest first.
+  const statuses = [
+    ["NY", "Not Yet In System"],
+    ["AC", "Accepted"],
+    ["IT", "In Transit"],
+    ["OFD", "Out for Delivery"],
+    ["DE", "Delivered"],
+    ["EX", "Exception"],
+  ];
+  mockShipments = statuses.map(([code, description], i) =>
+    stored(`S-${code}`, code, description, `2026-01-0${6 - i}T00:00:00Z`),
+  );
+  queryEventsForTrackingCalls = [];
+
+  const response = await handler({ queryStringParameters: null });
+  assert.equal(response.statusCode, 200);
+
+  const body = JSON.parse(response.body);
+  assert.equal(body.shipments.length, statuses.length);
+
+  body.shipments.forEach((returned, i) => {
+    // Compare without canDelete so this test passes both before and after
+    // the list handler starts adding that field.
+    const rest = { ...returned };
+    delete rest.canDelete;
+    const expected = JSON.parse(JSON.stringify(mockShipments[i]));
+    assert.deepEqual(rest, {
+      ...expected,
+      events: [
+        {
+          trackingNumber: expected.trackingNumber,
+          occurredAt: "2026-01-01T00:00:00Z",
+        },
+      ],
+    });
+  });
+});

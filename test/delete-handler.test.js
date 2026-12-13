@@ -14,7 +14,9 @@ const mockDocClient = {
 
 const mockSecretsClient = {
   send: async () => {
-    return { SecretString: JSON.stringify({ ShipStationApiKey: "test-api-key" }) };
+    return {
+      SecretString: JSON.stringify({ ShipStationApiKey: "test-api-key" }),
+    };
   },
 };
 
@@ -173,7 +175,11 @@ test("Delete handler - reject shipment that is already delivered", async () => {
 
   const response = await handler(event);
 
-  assert.equal(response.statusCode, 400, "Should return 400 for delivered package");
+  assert.equal(
+    response.statusCode,
+    400,
+    "Should return 400 for delivered package",
+  );
 
   const body = JSON.parse(response.body);
   assert.match(body.message, /Cannot delete shipment/);
@@ -278,7 +284,11 @@ test("Delete handler - ShipEngine failure should not fail deletion", async () =>
 
   const body = JSON.parse(response.body);
   assert.equal(body.message, "Shipment deleted successfully");
-  assert.equal(body.webhookStopped, false, "Should indicate webhook stop failed");
+  assert.equal(
+    body.webhookStopped,
+    false,
+    "Should indicate webhook stop failed",
+  );
 
   const ntfyCall = fetchCalls.some((url) => url.startsWith("https://ntfy"));
   assert.equal(
@@ -371,3 +381,65 @@ test("Delete handler - shipment record is NOT deleted when event deletion fails 
     "Shipment row must not be deleted when event deletion fails — orphaning events under an already-deleted shipment is worse than leaving the shipment intact for a retry",
   );
 });
+
+// Pins the delete rule: only NY (Not Yet In System), AC (Accepted) and IT
+// (In Transit) shipments can be deleted. Every other status, and a shipment
+// with no status at all, is refused with a 400 and nothing is deleted or
+// sent to ShipEngine.
+const runDeleteForStatus = async (statusCode) => {
+  const deletes = [];
+  let fetchCalls = 0;
+
+  mockDocClient.send = async (command) => {
+    const name = command.constructor.name;
+    if (name === "GetCommand") {
+      return {
+        Item: {
+          trackingNumber: "RULE123",
+          carrier: "ups",
+          statusCode,
+          statusDescription: "Whatever",
+        },
+      };
+    }
+    if (name === "QueryCommand") return { Items: [] };
+    if (name === "DeleteCommand") {
+      deletes.push(command.params);
+      return {};
+    }
+    return {};
+  };
+  global.fetch = async () => {
+    fetchCalls++;
+    return { ok: true, status: 200 };
+  };
+
+  const response = await handler({
+    pathParameters: { trackingNumber: "RULE123" },
+  });
+  return { response, deletes, fetchCalls };
+};
+
+for (const statusCode of ["NY", "AC", "IT"]) {
+  test(`Delete rule - ${statusCode} can be deleted`, async () => {
+    const { response, deletes } = await runDeleteForStatus(statusCode);
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(
+      deletes.filter((d) => d.TableName === "Shipments").length,
+      1,
+      "the shipment row should be deleted",
+    );
+  });
+}
+
+for (const statusCode of ["DE", "OFD", "EX", "UN", "AT", "", undefined]) {
+  test(`Delete rule - ${JSON.stringify(statusCode) ?? "missing status"} is refused and nothing is deleted`, async () => {
+    const { response, deletes, fetchCalls } =
+      await runDeleteForStatus(statusCode);
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(deletes.length, 0, "no event or shipment rows may be deleted");
+    assert.equal(fetchCalls, 0, "ShipEngine must not be called");
+  });
+}

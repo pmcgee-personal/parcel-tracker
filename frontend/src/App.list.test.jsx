@@ -17,12 +17,18 @@ import App from "./App";
 const API_URL = "https://api.test/shipments";
 const API_KEY = "test-key";
 
+// The list endpoint tells the UI whether a shipment can be deleted. Until the
+// backend sends canDelete itself, mocked responses carry the value the current
+// rule (NY, AC, IT) would give, so these tests behave the same either way.
+const DELETABLE_STATUSES = new Set(["NY", "AC", "IT"]);
+
 const shipment = (trackingNumber, statusCode = "IT") => ({
   trackingNumber,
   carrier: "ups",
   direction: "Inbound",
   statusCode,
   statusDescription: `Status of ${trackingNumber}`,
+  canDelete: DELETABLE_STATUSES.has(statusCode),
   events: [],
 });
 
