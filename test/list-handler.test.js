@@ -143,3 +143,103 @@ test("List handler - page beyond available data returns an empty slice", async (
   assert.equal(body.pagination.totalPages, 1);
   assert.equal(queryEventsForTrackingCalls.length, 0);
 });
+
+test("List handler - returns every stored field unchanged, whatever the status, and attaches events", async () => {
+  const stored = (
+    trackingNumber,
+    statusCode,
+    statusDescription,
+    lastEventTimestamp,
+  ) => ({
+    trackingNumber,
+    carrier: "ups",
+    source: "manual",
+    direction: "Outbound",
+    statusCode,
+    statusDescription,
+    trackingUrl: `https://example.test/track/${trackingNumber}`,
+    estimatedDeliveryDate: "2026-01-10T00:00:00Z",
+    estimatedDeliveryHistory: [{ date: "2026-01-09T00:00:00Z" }],
+    actualDeliveryDate:
+      statusCode === "DE" ? "2026-01-09T12:00:00Z" : undefined,
+    shipDate: "2026-01-02T00:00:00Z",
+    lastEventTimestamp,
+    serviceLevel: "Ground",
+  });
+
+  // One shipment per status the app knows about, newest first.
+  const statuses = [
+    ["NY", "Not Yet In System"],
+    ["AC", "Accepted"],
+    ["IT", "In Transit"],
+    ["OFD", "Out for Delivery"],
+    ["DE", "Delivered"],
+    ["EX", "Exception"],
+  ];
+  mockShipments = statuses.map(([code, description], i) =>
+    stored(`S-${code}`, code, description, `2026-01-0${6 - i}T00:00:00Z`),
+  );
+  queryEventsForTrackingCalls = [];
+
+  const response = await handler({ queryStringParameters: null });
+  assert.equal(response.statusCode, 200);
+
+  const body = JSON.parse(response.body);
+  assert.equal(body.shipments.length, statuses.length);
+
+  body.shipments.forEach((returned, i) => {
+    // Compare without canDelete so this test passes both before and after
+    // the list handler starts adding that field.
+    const rest = { ...returned };
+    delete rest.canDelete;
+    const expected = JSON.parse(JSON.stringify(mockShipments[i]));
+    assert.deepEqual(rest, {
+      ...expected,
+      events: [
+        {
+          trackingNumber: expected.trackingNumber,
+          occurredAt: "2026-01-01T00:00:00Z",
+        },
+      ],
+    });
+  });
+});
+
+test("List handler - canDelete is true only for NY, AC and IT shipments", async () => {
+  const withStatus = (trackingNumber, statusCode, day) => ({
+    ...shipment(trackingNumber, `2026-03-0${day}T00:00:00Z`),
+    statusCode,
+  });
+  const cases = [
+    ["NY", true],
+    ["AC", true],
+    ["IT", true],
+    ["OFD", false],
+    ["DE", false],
+    ["EX", false],
+  ];
+  mockShipments = cases.map(([code], i) =>
+    withStatus(`C-${code}`, code, 9 - i),
+  );
+  queryEventsForTrackingCalls = [];
+
+  const response = await handler({ queryStringParameters: null });
+  const body = JSON.parse(response.body);
+
+  assert.deepEqual(
+    body.shipments.map((s) => [s.trackingNumber, s.canDelete]),
+    cases.map(([code, expected]) => [`C-${code}`, expected]),
+  );
+});
+
+test("List handler - a shipment with no statusCode gets canDelete false", async () => {
+  mockShipments = [
+    { trackingNumber: "NOSTATUS", lastEventTimestamp: "2026-03-01T00:00:00Z" },
+  ];
+  queryEventsForTrackingCalls = [];
+
+  const response = await handler({ queryStringParameters: null });
+  const body = JSON.parse(response.body);
+
+  assert.strictEqual(body.shipments[0].canDelete, false);
+});

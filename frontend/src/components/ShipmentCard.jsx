@@ -13,8 +13,6 @@ import {
   TruckIcon,
 } from "./icons";
 
-const DELETABLE_STATUSES = new Set(["NY", "AC", "IT"]);
-
 // The URL comes from the carrier via the API; only ever link http(s) so a
 // malformed or malicious value (e.g. javascript:) can't become a clickable href.
 const getSafeTrackingUrl = (url) => {
@@ -150,7 +148,8 @@ export default function ShipmentCard({
 
         {/* Delete Button */}
         <td className="px-3 sm:px-6 py-4 whitespace-nowrap text-center">
-          {DELETABLE_STATUSES.has(shipment.statusCode) ? (
+          {/* canDelete comes from the API. If it is missing, hide Delete. */}
+          {shipment.canDelete === true ? (
             <button
               onClick={() => onDelete(shipment)}
               className="text-red-400 hover:text-red-300 transition-colors focus:outline-none text-sm font-medium"
@@ -185,6 +184,7 @@ ShipmentCard.propTypes = {
     direction: PropTypes.oneOf(["Inbound", "Outbound"]).isRequired,
     statusCode: PropTypes.string.isRequired,
     statusDescription: PropTypes.string.isRequired,
+    canDelete: PropTypes.bool,
     estimatedDeliveryDate: PropTypes.string,
     actualDeliveryDate: PropTypes.string,
     shipDate: PropTypes.string,

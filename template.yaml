@@ -52,7 +52,8 @@ Globals:
     Cors:
       AllowMethods: "'GET,POST,DELETE,OPTIONS'"
       AllowHeaders: "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
-      AllowOrigin: "'*'"
+      # Must match ALLOWED_ORIGIN in src/lib/http.js.
+      AllowOrigin: "'https://wismo.mcgeestudios.com'"
     # Create an API key + usage plan for this API. The key is required only on
     # the browser-facing /track methods (see their per-event Auth). The webhook
     # stays key-free because it is authenticated by RSA signature instead.

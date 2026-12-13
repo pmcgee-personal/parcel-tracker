@@ -54,7 +54,7 @@ test("delete handler response headers are unchanged", async () => {
   assert.equal(res.statusCode, 400);
   assert.deepEqual(res.headers, {
     "Content-Type": "application/json",
-    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Origin": "https://wismo.mcgeestudios.com",
     "Access-Control-Allow-Methods": "DELETE,OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type,X-Api-Key",
     "X-Robots-Tag": "noindex, nofollow",
@@ -66,7 +66,7 @@ test("list handler response headers are unchanged", async () => {
   assert.equal(res.statusCode, 200);
   assert.deepEqual(res.headers, {
     "Content-Type": "application/json",
-    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Origin": "https://wismo.mcgeestudios.com",
     "X-Robots-Tag": "noindex, nofollow",
   });
 });
@@ -76,7 +76,7 @@ test("track handler response headers are unchanged", async () => {
   assert.equal(res.statusCode, 400);
   assert.deepEqual(res.headers, {
     "Content-Type": "application/json",
-    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Origin": "https://wismo.mcgeestudios.com",
     "Access-Control-Allow-Methods": "POST,OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
     "X-Robots-Tag": "noindex, nofollow",

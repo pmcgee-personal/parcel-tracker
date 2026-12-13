@@ -15,6 +15,7 @@ const { sendNtfyNotification: sendNtfy } = require("../../lib/ntfy");
 const {
   buildWebhookStopFailureNotification,
 } = require("../../lib/notifications");
+const { canDeleteShipment } = require("../../lib/deleteRule");
 
 const SECRET_NAME = process.env.SECRET_NAME;
 const NTFY_URL = process.env.NTFY_URL;
@@ -26,9 +27,6 @@ const RESPONSE_HEADERS = {
 };
 
 const jsonResponse = makeJsonResponse(RESPONSE_HEADERS);
-
-// Allowed statuses for deletion: NY (Not Yet In System), AC (Accepted), IT (In Transit)
-const DELETABLE_STATUSES = new Set(["NY", "AC", "IT"]);
 
 // Send ntfy notification about a webhook stop failure. Return value is
 // intentionally ignored at call sites: this fires from an already-degraded
@@ -126,7 +124,7 @@ exports.handler = async (event) => {
     }
 
     // Check if shipment status allows deletion
-    if (!DELETABLE_STATUSES.has(shipment.statusCode)) {
+    if (!canDeleteShipment(shipment)) {
       console.warn(
         `[${requestId}] Cannot delete shipment with status ${shipment.statusCode}`,
       );
