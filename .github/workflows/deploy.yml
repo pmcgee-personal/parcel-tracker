@@ -30,7 +30,7 @@ jobs:
             frontend/package-lock.json
 
       - name: Cache SAM build artifacts
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .aws-sam/build
           key: ${{ runner.os }}-sam-${{ hashFiles('template.yaml') }}
