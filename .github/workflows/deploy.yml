@@ -57,7 +57,7 @@ jobs:
           aws-region: us-west-2 # Make sure this is your correct AWS region
 
       - name: Setup SAM
-        uses: aws-actions/setup-sam@v2
+        uses: aws-actions/setup-sam@v3
 
       - name: SAM Build
         run: sam build --use-container
